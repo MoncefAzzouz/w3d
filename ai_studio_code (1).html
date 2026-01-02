@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Spider-Man: Symbiote War (Final Ver)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800&family=Montserrat:wght@500;700;800;900&family=Space+Grotesk:wght@400;600;700&display=swap');
+
+        :root {
+            --bg: #03060f;
+            --accent: #ff2f5f;
+            --accent-2: #1dd6ff;
+            --text: #f3f6ff;
+        }
+
+        body {
+            margin: 0; overflow: hidden; background: #000;
+            font-family: 'Space Grotesk', 'Montserrat', sans-serif;
+            user-select: none; -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; filter: contrast(1.15) saturate(1.15);
+        }
+
+        /* Cinematic Bars */
+        .cinematic-bar {
+            position: fixed; left: 0; width: 100%; height: 0;
+            background: #000; z-index: 8000; transition: height 1s ease-in-out;
+        }
+        #bar-top { top: 0; }
+        #bar-bottom { bottom: 0; }
+        .cinematic-active #bar-top, .cinematic-active #bar-bottom { height: 12%; }
+
+        #mobile-controls {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 500; opacity: 0; transition: opacity 1s;
+        }
+        .show-mobile-controls #mobile-controls { opacity: 1; }
+
+        #joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 160px; height: 160px; pointer-events: auto; }
+        #joystick-knob {
+            position: absolute; top: 50%; left: 50%; width: 50px; height: 50px;
+            background: rgba(29, 214, 255, 0.8); border-radius: 50%;
+            transform: translate(-50%, -50%); box-shadow: 0 0 20px rgba(29, 214, 255, 0.5);
+            pointer-events: none; transition: transform 0.1s;
+        }
+        #joystick-base {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            border: 2px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2);
+            border-radius: 50%; pointer-events: none;
+        }
+
+        #action-buttons { position: absolute; bottom: 40px; right: 40px; width: 220px; height: 220px; pointer-events: auto; }
+
+        .mob-btn {
+            width: 70px; height: 70px; border-radius: 50%;
+            background: rgba(6, 10, 22, 0.8); border: 2px solid rgba(255,255,255,0.3);
+            position: absolute; display: flex; justify-content: center; align-items: center;
+            font-weight: 900; font-size: 14px; color: #fff; backdrop-filter: blur(4px);
+            touch-action: manipulation; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            transition: transform 0.05s, background 0.1s;
+        }
+        .mob-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.25); }
+
+        #btn-punch { 
+            right: 0; bottom: 60px; border-color: var(--accent-2);
+            background: linear-gradient(135deg, rgba(29, 214, 255, 0.25), rgba(0,0,0,0.8));
+            width: 85px; height: 85px; font-size: 16px;
+        }
+        #btn-kick { 
+            right: 90px; bottom: 10px; border-color: var(--accent);
+            background: linear-gradient(135deg, rgba(255, 47, 95, 0.25), rgba(0,0,0,0.8));
+        }
+        #btn-shoot {
+            right: 90px; bottom: 100px; border-color: #fff;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(0,0,0,0.8));
+            font-size: 12px;
+        }
+        #btn-dodge {
+            right: 180px; bottom: 60px; border-color: #ffffff;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(0,0,0,0.8));
+            font-size: 10px; width: 60px; height: 60px;
+        }
+        #btn-swing { right: 0; bottom: 160px; width: 60px; height: 60px; font-size: 11px; }
+
+        #damage-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% 50%, rgba(255, 47, 95, 0.1) 0%, rgba(255, 47, 95, 0.5) 60%, rgba(50, 0, 0, 0.8) 100%);
+            opacity: 0; pointer-events: none; mix-blend-mode: overlay;
+            transition: opacity 0.1s ease-out; z-index: 800;
+        }
+
+        #black-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9900; pointer-events: none; opacity: 0;
+        }
+
+        #cinematic-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent; z-index: 9950; pointer-events: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        #cinematic-text {
+            font-size: 48px; color: #fff; text-transform: uppercase;
+            letter-spacing: 14px; font-weight: 800;
+            text-shadow: 0 0 40px rgba(29,214,255,0.6);
+            opacity: 0; transform: scale(0.86);
+            transition: opacity 0.6s ease-out, transform 3.6s ease-out;
+            text-align: center;
+        }
+        
+        #story-text {
+            position: fixed; bottom: 15%; width: 100%; text-align: center;
+            font-family: 'Montserrat', sans-serif; font-size: 24px; color: #fff;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8); opacity: 0; 
+            letter-spacing: 2px; z-index: 9000;
+            transition: opacity 1.5s ease-in-out;
+        }
+
+        #game-hints {
+            position: absolute; top: 34%; left: 50%; transform: translateX(-50%);
+            text-align: center; width: 100%; pointer-events: none; z-index: 880;
+        }
+        .hint-text {
+            display: block; color: rgba(255, 255, 255, 0.9);
+            font-size: 16px; letter-spacing: 3px; text-transform: uppercase;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.9); opacity: 0;
+            transform: translateY(20px); transition: opacity 1s, transform 1s; margin-bottom: 6px;
+        }
+
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #050a16; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 9999;
+            backdrop-filter: blur(10px);
+        }
+        #loader h2 { margin: 0; color: #fff; font-size: 32px; letter-spacing: 10px; }
+        .bar-container {
+            width: 300px; height: 10px; background: rgba(255, 255, 255, 0.05);
+            margin-top: 28px; border-radius: 14px; overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .bar-fill {
+            width: 0%; height: 100%; background: linear-gradient(90deg, #1dd6ff, #ff2f5f);
+            transition: width 0.12s ease;
+        }
+        #status { color: var(--muted); margin-top: 14px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; }
+
+        .overlay-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% 30%, rgba(29, 214, 255, 0.12), rgba(3, 6, 15, 0.9) 55%, rgba(2, 4, 10, 0.95) 100%);
+            backdrop-filter: blur(12px); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 9000;
+            opacity: 0; pointer-events: none; transition: opacity 0.45s;
+        }
+        .overlay-visible { opacity: 1; pointer-events: auto; }
+
+        .menu-content {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 40px; background: rgba(8, 12, 28, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 18px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+        .menu-title {
+            font-size: 36px; font-weight: 900; color: #fff; text-transform: uppercase;
+            letter-spacing: 6px; margin-bottom: 10px; text-align: center;
+            text-shadow: 0 0 20px rgba(29, 214, 255, 0.5);
+        }
+        .menu-subtitle { font-size: 12px; color: #98a7d6; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 30px; }
+
+        .difficulty-selector {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+            background: rgba(255,255,255,0.03); border-radius: 12px; padding: 6px; margin-bottom: 24px;
+        }
+        .diff-btn {
+            background: transparent; border: 1px solid rgba(255,255,255,0.1);
+            color: #98a7d6; padding: 10px; font-size: 12px; font-weight: 800;
+            text-transform: uppercase; border-radius: 8px;
+        }
+        .diff-btn.selected {
+            background: linear-gradient(120deg, #ff2f5f, #1dd6ff); color: #fff; border-color: transparent;
+            box-shadow: 0 0 15px rgba(255, 47, 95, 0.4);
+        }
+
+        .btn-main {
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3);
+            color: #fff; padding: 14px 50px; font-size: 18px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 3px;
+            transition: all 0.2s;
+        }
+        .btn-main:active { background: rgba(255,255,255,0.2); transform: scale(0.98); }
+        .btn-ghost {
+            background: transparent; border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 10px 30px; font-size: 12px; font-weight: 800;
+            text-transform: uppercase; margin-top: 10px;
+        }
+
+        #ui-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 100; transition: opacity 0.5s;
+        }
+
+        #spidey-hud {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(12, 20, 36, 0.85); border-radius: 6px;
+            padding: 8px 12px; border: 1px solid rgba(29, 214, 255, 0.3);
+            transform: skewX(-10deg);
+        }
+        .player-label { font-size: 10px; font-weight: 900; letter-spacing: 2px; color: #fff; margin-bottom: 4px; transform: skewX(10deg); }
+        .player-hp-bg { width: 180px; height: 8px; background: rgba(0,0,0,0.8); border-radius: 2px; overflow: hidden; transform: skewX(10deg); }
+        #player-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #1dd6ff, #2b6dff); box-shadow: 0 0 10px #1dd6ff; }
+
+        #venom-hud {
+            position: absolute; top: 20px; right: 20px; width: 45%; max-width: 350px;
+            display: flex; flex-direction: column; align-items: flex-end;
+        }
+        .boss-name { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: 4px; text-shadow: 0 0 10px #ff2f5f; }
+        .boss-hp-frame { width: 100%; margin-top: 4px; padding: 2px; background: rgba(0,0,0,0.5); clip-path: polygon(15px 0, 100% 0, 100% 100%, 0 100%); }
+        .boss-hp-bg { width: 100%; height: 16px; background: rgba(20, 0, 5, 0.9); }
+        #boss-hp-fill { width: 100%; height: 100%; background: #ff2f5f; box-shadow: 0 0 15px #ff2f5f; }
+
+        #combo-display {
+            position: absolute; top: 90px; right: 30px;
+            font-size: 32px; font-weight: 900; font-style: italic;
+            color: #fff; opacity: 0; transition: opacity 0.1s;
+            text-shadow: 4px 4px 0px rgba(0,0,0,0.8), 0 0 20px rgba(29, 214, 255, 0.8);
+        }
+        .combo-active { opacity: 1 !important; transform: scale(1.1); }
+
+        #dialogue-box {
+            position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
+            width: 90%; text-align: center; pointer-events: none; opacity: 0;
+            text-shadow: 0 2px 8px #000;
+        }
+        #dialogue-speaker { font-size: 14px; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 2px; }
+        #dialogue-text { font-size: 20px; font-weight: 700; color: #fff; margin-top: 6px; font-family: 'Montserrat', sans-serif; }
+        .speaker-venom { color: #ff2f5f !important; text-shadow: 0 0 10px #ff2f5f; }
+        .speaker-spidey { color: #1dd6ff !important; text-shadow: 0 0 10px #1dd6ff; }
+
+        /* Floating Damage Text */
+        .damage-number {
+            position: absolute; font-family: 'Space Grotesk', sans-serif;
+            font-weight: 800; font-size: 24px; color: #fff; pointer-events: none;
+            text-shadow: 0 2px 5px #000; transform: translate(-50%, -50%);
+            transition: transform 0.8s ease-out, opacity 0.8s ease-in;
+            z-index: 500;
+        }
+
+        /* Mobile Orientation Lock */
+        #orientation-lock { z-index: 100000; }
+
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+
+<body class="show-mobile-controls">
+
+    <div id="orientation-lock">
+        <svg viewBox="0 0 24 24"><path d="M17,1.01L7,1C5.9,1 5,1.9 5,3v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3C19,1.9 18.1,1.01 17,1.01z M17,21H7l0,-1h10V21z M17,18H7V6h10V18z M7,4V3h10v1H7z"/></svg>
+        <p>Rotate Device</p>
+    </div>
+
+    <!-- Cinematic Bars -->
+    <div id="bar-top" class="cinematic-bar"></div>
+    <div id="bar-bottom" class="cinematic-bar"></div>
+    <div id="story-text"></div>
+    <!-- Damage Text Container -->
+    <div id="dmg-layer" style="position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:600;"></div>
+
+    <div id="loader">
+        <h2 style="color: white; letter-spacing: 8px; margin: 0; font-weight: 900;">ROOFTOP ENGAGE</h2>
+        <div class="bar-container">
+            <div class="bar-fill" id="progress"></div>
+        </div>
+        <div id="status">Loading Assets...</div>
+    </div>
+
+    <div id="black-screen"></div>
+
+    <div id="cinematic-layer">
+        <div id="cinematic-text">NIGHTFALL // VENOM</div>
+    </div>
+
+    <div id="start-menu" class="overlay-screen overlay-visible">
+        <div class="menu-content">
+            <div class="menu-title">Venom’s Hunt</div>
+            <div class="menu-subtitle">Symbiote War Edition</div>
+            
+            <div class="difficulty-selector">
+                <button class="diff-btn" id="diff-easy" onclick="setDifficulty('easy')">Easy</button>
+                <button class="diff-btn selected" id="diff-normal" onclick="setDifficulty('normal')">Normal</button>
+                <button class="diff-btn" id="diff-hard" onclick="setDifficulty('hard')">Hard</button>
+            </div>
+
+            <button class="btn-main" onclick="startGame()">TAP TO START</button>
+        </div>
+    </div>
+
+    <div id="end-screen" class="overlay-screen">
+        <div class="menu-content">
+            <div id="end-title" class="menu-title" style="font-size: 48px;">VICTORY</div>
+            <button class="btn-main" onclick="restartGame()">RESTART</button>
+            <button class="btn-ghost" onclick="showMainMenu()">MAIN MENU</button>
+        </div>
+    </div>
+
+    <!-- MOBILE CONTROLS -->
+    <div id="mobile-controls">
+        <div id="joystick-zone">
+            <div id="joystick-base"></div>
+            <div id="joystick-knob"></div>
+        </div>
+        
+        <div id="action-buttons">
+            <div class="mob-btn" id="btn-swing">WEB</div>
+            <div class="mob-btn" id="btn-dodge">DODGE</div>
+            <div class="mob-btn" id="btn-punch">PUNCH</div>
+            <div class="mob-btn" id="btn-kick">KICK</div>
+            <div class="mob-btn" id="btn-shoot">SHOOT</div>
+        </div>
+    </div>
+
+    <div id="ui-layer" style="opacity: 0;">
+        <div id="venom-hud">
+            <div class="boss-name">VENOM</div>
+            <div class="boss-hp-frame">
+                <div class="boss-hp-bg">
+                    <div id="boss-hp-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="spidey-hud">
+            <div class="player-label">SPIDER-MAN</div>
+            <div class="player-hp-bg">
+                <div id="player-hp-fill"></div>
+            </div>
+        </div>
+
+        <div id="dialogue-box">
+            <div id="dialogue-speaker"></div>
+            <div id="dialogue-text"></div>
+        </div>
+
+        <div id="combo-display">0 HITS</div>
+
+        <div id="game-hints">
+            <div id="hint1" class="hint-text">Combo to break Venom</div>
+            <div id="hint2" class="hint-text">Keep moving</div>
+        </div>
+    </div>
+
+    <div id="game-container"></div>
+    <div id="vignette"></div>
+    <div id="damage-overlay"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+        // --- IMPROVED AUDIO SYSTEM ---
+        const SoundSys = {
+            ctx: null,
+            init: function() {
+                if (this.ctx) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            },
+            playTone: function(freq, type, duration, vol = 0.1) {
+                if (!this.ctx) this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type; 
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (type === 'sawtooth') osc.frequency.exponentialRampToValueAtTime(freq * 0.1, this.ctx.currentTime + duration);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+            playNoise: function(duration, vol = 0.1) {
+                if (!this.ctx) this.init();
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                noise.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            },
+            playImpact: function(heavy = false) {
+                if(heavy) {
+                    this.playTone(80, 'sine', 0.4, 0.8);
+                    this.playTone(150, 'sawtooth', 0.2, 0.4);
+                    this.playNoise(0.25, 0.6); 
+                } else {
+                    this.playTone(120, 'sawtooth', 0.1, 0.2);
+                    this.playNoise(0.1, 0.3);
+                }
+            },
+            playWhoosh: function() {
+                if (!this.ctx) this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(600, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            },
+            playZip: function() {
+                this.playTone(800, 'square', 0.15, 0.1);
+            },
+            playEnrage: function() {
+                this.playTone(60, 'sawtooth', 1.0, 0.5);
+                this.playNoise(0.8, 0.8);
+            }
+        };
+
+        // --- GLOBAL STATE ---
+        window.GAME_STATE = 'LOADING'; 
+        window.DIFFICULTY = {
+            setting: 'normal',
+            damageMult: 1.0,
+            cooldownMult: 1.0
+        };
+
+        const SPAWN_POINTS = { spidey: new THREE.Vector3(), venom: new THREE.Vector3() };
+        let visualComboCount = 0;
+        let visualComboTimer = 0;
+        let introTimer = 0;
+        const INTRO_DURATION = 6.0;
+        let gameplayStartDelay = 0;
+        let slowMotionTimer = 0;
+        let impactLightTimer = 0;
+        let fovKick = 0; 
+        
+        // --- CINEMATIC ENDING VARIABLES ---
+        const cinematicMode = {
+            active: false,
+            timer: 0,
+            winner: null,
+            targetPos: new THREE.Vector3(),
+            startCamPos: new THREE.Vector3(),
+            orbitAngle: 0
+        };
+
+        // --- WEB SHOOTER LOGIC ---
+        const webProjectiles = [];
+        const WEB_SPEED = 25.0;
+
+        function createWebMesh(pos) {
+            const geo = new THREE.CapsuleGeometry(0.08, 0.6, 4, 8);
+            geo.rotateX(Math.PI / 2); 
+            const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            scene.add(mesh);
+            return mesh;
+        }
+
+        function shootWeb() {
+            if (spidey.state === 'ACTION' || window.GAME_STATE !== 'PLAYING') return;
+
+            if (venom.mesh) {
+                 spidey.mesh.lookAt(venom.mesh.position.x, spidey.mesh.position.y, venom.mesh.position.z);
+            }
+
+            playOneShot(spidey, 'punch1', 3.0); 
+            SoundSys.playZip();
+
+            const startPos = spidey.mesh.position.clone();
+            startPos.y += 1.3; 
+            
+            const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(spidey.mesh.quaternion);
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(spidey.mesh.quaternion);
+            startPos.addScaledVector(right, 0.3);
+            startPos.addScaledVector(fwd, 0.5);
+
+            const mesh = createWebMesh(startPos);
+            mesh.quaternion.copy(spidey.mesh.quaternion);
+
+            webProjectiles.push({
+                mesh: mesh,
+                velocity: fwd.multiplyScalar(WEB_SPEED),
+                life: 2.0 
+            });
+            
+            // Knockback on Venom slightly
+            const back = fwd.negate().multiplyScalar(0.2); 
+            spidey.mesh.position.add(back);
+        }
+
+        function updateWebProjectiles(dt) {
+            for (let i = webProjectiles.length - 1; i >= 0; i--) {
+                const p = webProjectiles[i];
+                p.life -= dt;
+                
+                p.mesh.position.addScaledVector(p.velocity, dt);
+
+                if (venom.mesh) {
+                    const dist = p.mesh.position.distanceTo(venom.mesh.position.clone().add(new THREE.Vector3(0,1.5,0)));
+                    if (dist < 1.5) {
+                        p.life = -1; 
+                        let dmg = 15;
+                        if(spidey.combo.active) dmg += 5; // Combo bonus
+                        
+                        spawnDamageText(p.mesh.position, dmg, false);
+                        
+                        venom.health = Math.max(0, venom.health - dmg); 
+                        updateHealthUI();
+                        createParticles(p.mesh.position, 0xffffff); 
+                        SoundSys.playImpact(false);
+                        triggerVenomHitReaction();
+                        
+                        // Web Push
+                        const dir = p.velocity.clone().normalize();
+                        dir.y = 0;
+                        venom.mesh.position.addScaledVector(dir, 0.5);
+                    }
+                }
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    webProjectiles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- FLOATING TEXT SYSTEM ---
+        const floatingTexts = [];
+
+        function spawnDamageText(pos, amount, isPlayerDamage) {
+            const el = document.createElement('div');
+            el.className = 'damage-number';
+            el.innerText = Math.floor(amount);
+            
+            if(isPlayerDamage) el.style.color = '#ff2f5f'; // Red for Player Hurt
+            else if(amount > 50) el.style.color = '#ffaa00'; // Critical on Venom
+            else el.style.color = '#fff'; // Normal hit
+
+            document.getElementById('dmg-layer').appendChild(el);
+            
+            // Random offset
+            const offset = new THREE.Vector3((Math.random()-0.5)*1.5, (Math.random())*1.5 + 1.5, 0);
+            const worldPos = pos.clone().add(offset);
+
+            floatingTexts.push({
+                el: el,
+                pos: worldPos,
+                life: 0.8,
+                velY: 2.0
+            });
+        }
+
+        function updateFloatingTexts(dt) {
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const t = floatingTexts[i];
+                t.life -= dt;
+                t.pos.y += t.velY * dt;
+                
+                // Project to screen
+                const screenPos = t.pos.clone().project(camera);
+                const x = (screenPos.x * .5 + .5) * window.innerWidth;
+                const y = (-(screenPos.y * .5) + .5) * window.innerHeight;
+
+                t.el.style.left = x + 'px';
+                t.el.style.top = y + 'px';
+                t.el.style.opacity = t.life;
+                t.el.style.transform = `translate(-50%, -50%) scale(${1 + (0.8 - t.life)})`;
+
+                if (t.life <= 0) {
+                    t.el.remove();
+                    floatingTexts.splice(i, 1);
+                }
+            }
+        }
+
+        // --- GLOBAL UI FUNCTIONS ---
+        window.setDifficulty = function(level) {
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+            document.getElementById('diff-' + level).classList.add('selected');
+            window.DIFFICULTY.setting = level;
+            if (level === 'easy') {
+                window.DIFFICULTY.damageMult = 0.75; window.DIFFICULTY.cooldownMult = 1.25;
+            } else if (level === 'normal') {
+                window.DIFFICULTY.damageMult = 1.0; window.DIFFICULTY.cooldownMult = 1.0;
+            } else if (level === 'hard') {
+                window.DIFFICULTY.damageMult = 1.25; window.DIFFICULTY.cooldownMult = 0.8;
+            }
+        };
+
+        window.startGame = function() {
+            SoundSys.init(); 
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(err => {});
+            }
+
+            document.getElementById('start-menu').classList.remove('overlay-visible');
+            const blackScreen = document.getElementById('black-screen');
+            blackScreen.style.transition = 'none';
+            blackScreen.style.opacity = '1';
+            window.GAME_STATE = 'INTRO';
+            introTimer = INTRO_DURATION;
+            resetGameLogic(); 
+            venom.aiEnabled = false; 
+
+            const txt = document.getElementById('cinematic-text');
+            const cinLayer = document.getElementById('cinematic-layer');
+            cinLayer.style.opacity = 1;
+            txt.style.opacity = 0;
+            txt.style.transform = "scale(0.9)";
+            setTimeout(() => {
+                blackScreen.style.transition = 'opacity 1.5s ease-out';
+                blackScreen.style.opacity = '0';
+            }, 300);
+            setTimeout(() => { txt.style.opacity = 1; txt.style.transform = "scale(1.0)"; }, 500); 
+            setTimeout(() => { txt.style.opacity = 0; }, 1800);
+        };
+
+        window.restartGame = function() {
+            document.getElementById('end-screen').classList.remove('overlay-visible');
+            resetGameLogic();
+            window.GAME_STATE = 'PLAYING';
+            venom.aiEnabled = true; 
+        };
+
+        window.showMainMenu = function() {
+            document.getElementById('end-screen').classList.remove('overlay-visible');
+            document.getElementById('start-menu').classList.add('overlay-visible');
+            document.getElementById('ui-layer').style.opacity = 0;
+            window.GAME_STATE = 'MENU';
+        };
+
+        window.showEndScreen = function(isVictory) {
+            window.GAME_STATE = 'MENU'; // Stop loop
+            document.body.classList.remove('cinematic-active');
+            const title = document.getElementById('end-title');
+            title.innerText = isVictory ? "VICTORY" : "DEFEAT";
+            title.style.color = isVictory ? "#1dd6ff" : "#ff2f5f";
+            document.getElementById('end-screen').classList.add('overlay-visible');
+            document.getElementById('story-text').style.opacity = 0;
+        };
+
+        function startGameplayAfterIntro() {
+            window.GAME_STATE = 'PLAYING';
+            venom.aiEnabled = true;
+            document.getElementById('ui-layer').style.opacity = 1;
+            document.getElementById('cinematic-layer').style.opacity = 0;
+            spidey.mesh.position.copy(SPAWN_POINTS.spidey);
+            spidey.mesh.rotation.y = Math.PI;
+            spidey.velocity.set(0, 0, 0);
+            spidey.state = 'IDLE'; 
+            gameplayStartDelay = 0.1;
+            setTimeout(() => {
+                const l1 = DIALOGUE_POOLS.intro[0];
+                const l2 = DIALOGUE_POOLS.intro[2];
+                DialogueSys.triggerSequence([l1, l2]);
+            }, 1000);
+            showHints();
+        }
+
+        function showHints() {
+            const h1 = document.getElementById('hint1');
+            const h2 = document.getElementById('hint2');
+            setTimeout(() => { h1.style.opacity = 1; h1.style.transform = "translateY(0)"; }, 2000);
+            setTimeout(() => { h1.style.opacity = 0; h1.style.transform = "translateY(-10px)"; }, 6000);
+            setTimeout(() => { h2.style.opacity = 1; h2.style.transform = "translateY(0)"; }, 7000);
+            setTimeout(() => { h2.style.opacity = 0; h2.style.transform = "translateY(-10px)"; }, 11000);
+        }
+
+        function resetGameLogic() {
+            spidey.health = spidey.maxHealth;
+            venom.health = venom.maxHealth;
+            venom.isEnraged = false; // Reset Enrage
+            if(venom.mesh) {
+                // Reset colors
+                venom.mesh.traverse(c => {
+                    if(c.isMesh && c.material) {
+                        c.material.emissive.setHex(0x000000);
+                        c.material.color.setHex(0xffffff);
+                    }
+                });
+            }
+
+            cinematicMode.active = false;
+            document.body.classList.remove('cinematic-active');
+            document.getElementById('story-text').innerText = "";
+            document.getElementById('story-text').style.opacity = 0;
+            document.getElementById('dmg-layer').innerHTML = ''; // Clear text
+            floatingTexts.length = 0;
+            
+            updateHealthUI();
+            DialogueSys.triggered50 = false;
+            DialogueSys.triggered25 = false;
+            DialogueSys.fightEnded = false;
+            DialogueSys.hide();
+            DialogueSys.queue = [];
+            updateVisualCombo(true);
+            
+            // Clear webs
+            webProjectiles.forEach(p => scene.remove(p.mesh));
+            webProjectiles.length = 0;
+
+            if (spidey.mesh && venom.mesh) {
+                spidey.mesh.position.copy(SPAWN_POINTS.spidey);
+                venom.mesh.position.copy(SPAWN_POINTS.venom);
+                venom.mesh.visible = true; 
+                if (venom.mesh.getObjectByName('mixamorigHips')) {
+                    venom.mesh.getObjectByName('mixamorigHips').position.set(0,0,0);
+                }
+                spidey.state = 'IDLE';
+                spidey.velocity.set(0,0,0);
+                venom.state = 'IDLE';
+                venom.aiCooldown = 2.0;
+                venom.jumpCooldown = 0;
+                venom.repositionTimer = 0;
+                venom.prevDist = 10.0;
+                playOneShot(spidey, 'idle');
+                fadeToAction(venom, 'idle', 0.1);
+            }
+        }
+
+        const DIALOGUE_POOLS = {
+            intro: [
+                { s: 'VENOM', t: "You can’t run forever." },
+                { s: 'VENOM', t: "The city will break you." },
+                { s: 'SPIDER-MAN', t: "Wrong rooftop, buddy." },
+                { s: 'SPIDER-MAN', t: "Let’s dance." }
+            ],
+            combat_venom: ["Smell your fear.", "Too slow.", "You can't escape.", "The symbiote is strong.", "I will crush you."],
+            combat_spidey: ["You always this grumpy?", "Need a mint?", "Too slow!", "Missed me!", "Cardio pays off!"],
+            hp50: [{ s: 'VENOM', t: "Getting started!" }, { s: 'SPIDER-MAN', t: "That's never good." }],
+            hp25: [{ s: 'VENOM', t: "I will not lose!" }, { s: 'SPIDER-MAN', t: "Okay, scary now." }]
+        };
+
+        const DialogueSys = {
+            active: false, displayTimer: 0, displayDuration: 2.5,
+            minGapTimer: 0, nextBanterTimer: 2.0, silenceTimer: 0, chaseTimer: 0,
+            queue: [], lastLines: { venom: null, spidey: null },
+            triggered50: false, triggered25: false, fightEnded: false,
+
+            update: function(dt, dist, spideyState, venomState) {
+                if (typeof hitStopTimer !== 'undefined' && hitStopTimer > 0) return;
+                const isMovingAway = spideyState === 'RUN' || (spideyState === 'ACTION' && spidey.currentActionName === 'swingEnd');
+                if (dist > 12.0 || (dist > 7.0 && isMovingAway)) this.chaseTimer += dt;
+                else this.chaseTimer = 0;
+
+                if (this.active) {
+                    this.displayTimer -= dt;
+                    if (this.displayTimer <= 0) this.hide();
+                    return;
+                }
+                this.minGapTimer -= dt;
+                this.nextBanterTimer -= dt;
+                this.silenceTimer += dt;
+
+                if (this.minGapTimer <= 0) {
+                    if (this.queue.length > 0) {
+                        const next = this.queue.shift();
+                        this.show(next.s, next.t);
+                        return;
+                    }
+                    if (!this.fightEnded && this.nextBanterTimer <= 0) {
+                        this.triggerContextLine(dist, spideyState, venomState);
+                    }
+                }
+            },
+            show: function(speaker, text) {
+                const box = document.getElementById('dialogue-box');
+                const sLabel = document.getElementById('dialogue-speaker');
+                const tLabel = document.getElementById('dialogue-text');
+                sLabel.innerText = speaker;
+                sLabel.className = speaker === 'VENOM' ? 'speaker-venom' : 'speaker-spidey';
+                tLabel.innerText = text;
+                box.style.opacity = 1;
+                this.active = true;
+                this.displayTimer = this.displayDuration;
+                const key = speaker === 'VENOM' ? 'venom' : 'spidey';
+                this.lastLines[key] = text;
+            },
+            hide: function() {
+                document.getElementById('dialogue-box').style.opacity = 0;
+                this.active = false;
+                this.minGapTimer = 4.0;
+                this.silenceTimer = 0;
+            },
+            queueLine: function(speaker, text, priority = false) {
+                const key = speaker === 'VENOM' ? 'venom' : 'spidey';
+                if (this.lastLines[key] === text) return;
+                if (priority) this.queue.push({s: speaker, t: text, p: true});
+                else if (this.queue.length < 2) this.queue.push({s: speaker, t: text, p: false});
+            },
+            triggerContextLine: function(dist, spideyState, venomState) {
+                const isVenom = Math.random() < 0.5;
+                const pool = isVenom ? DIALOGUE_POOLS.combat_venom : DIALOGUE_POOLS.combat_spidey;
+                const speaker = isVenom ? 'VENOM' : 'SPIDER-MAN';
+                const text = pool[Math.floor(Math.random() * pool.length)];
+                this.queueLine(speaker, text, false);
+                this.nextBanterTimer = 3.5 + Math.random() * 3.0;
+            },
+            triggerSequence: function(seqArray) {
+                this.queue = this.queue.filter(q => q.p === true);
+                seqArray.forEach(item => { this.queueLine(item.s, item.t, true); });
+            }
+        };
+
+        const ASSETS = {
+            rooftop: 'https://raw.githubusercontent.com/enigma-glitch11/rooftop/main/rooftops.glb',
+            venom: 'https://raw.githubusercontent.com/enigma-glitch11/VENOM2/main/venom2.glb',
+            spiderman: 'https://raw.githubusercontent.com/enigma-glitch11/SPIDEY/main/spiderrmaam.glb'
+        };
+
+        const PHYSICS = {
+            gravity: 30.0, walkSpeed: 9.0, rotateSpeed: 4.0, snapDistance: 1.5,
+            cameraLerp: 0.1, chaseDistance: 25.0, chaseStartDistance: 20.0, chaseStopDistance: 30.0,
+            spideyRadius: 0.5, venomRadius: 0.85, minSeparation: 1.35 
+        };
+
+        const ATTACK_DATA = {
+            spidey: {
+                'punch1': { start: 0.2, end: 0.8, bone: 'RightHand', radius: 2.5, damage: 45 }, 
+                'punch2': { start: 0.2, end: 0.8, bone: 'LeftHand', radius: 2.5, damage: 60 }, 
+                'kick1': { start: 0.3, end: 0.9, bone: 'RightFoot', radius: 3.0, damage: 50 },
+                'kick2': { start: 0.3, end: 0.9, bone: 'LeftFoot', radius: 3.0, damage: 75 }
+            },
+            venom: {
+                'punch1': { start: 0.5, end: 0.9, bone: 'RightHand', radius: 3.0, damage: 10 },
+                'punch2': { start: 0.5, end: 0.9, bone: 'LeftHand', radius: 3.5, normalized: true, damage: 18 },
+                'jumpAttack': { start: 0.7, end: 1.2, bone: 'RightHand', radius: 4.0, damage: 25 } 
+            }
+        };
+
+        let scene, camera, renderer, clock, sunLight;
+        let composer, bloomPass; // Post Processing
+        let mixers = [];
+        let rooftopColliders = [];
+        let webLine;
+        let impactLight; 
+        let hitStopTimer = 0.0;
+        let shakeIntensity = 0.0;
+        const HIT_STOP_DURATION = 0.05;
+        const SHAKE_SMALL = 0.3;
+        const SHAKE_HEAVY = 0.6;
+        let currentLookAt = new THREE.Vector3(0, 5, 0);
+
+        // --- PARTICLE SYSTEM ---
+        const particles = [];
+        const shockwaves = []; 
+        const PARTICLE_COUNT = 30;
+
+        function createParticles(pos, color) {
+            for(let i=0; i<8; i++) {
+                const geom = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+                const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 1 });
+                const mesh = new THREE.Mesh(geom, mat);
+                mesh.position.copy(pos);
+                mesh.position.x += (Math.random()-0.5)*0.5;
+                mesh.position.y += (Math.random()-0.5)*0.5;
+                mesh.position.z += (Math.random()-0.5)*0.5;
+                
+                const vel = new THREE.Vector3((Math.random()-0.5)*10, (Math.random())*10, (Math.random()-0.5)*10);
+                
+                scene.add(mesh);
+                particles.push({ mesh: mesh, vel: vel, life: 0.5 });
+            }
+
+            const ringGeo = new THREE.RingGeometry(0.5, 0.8, 16);
+            const ringMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.copy(pos);
+            ring.lookAt(camera.position); 
+            scene.add(ring);
+            shockwaves.push({ mesh: ring, life: 0.4, maxScale: 4.0 }); 
+        }
+
+        function updateParticles(dt) {
+            for(let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                if(p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                } else {
+                    p.vel.y -= 20.0 * dt; 
+                    p.mesh.position.addScaledVector(p.vel, dt);
+                    p.mesh.rotation.x += 10*dt;
+                    p.mesh.rotation.y += 10*dt;
+                    p.mesh.material.opacity = p.life * 2;
+                }
+            }
+            for(let i = shockwaves.length - 1; i >= 0; i--) {
+                const s = shockwaves[i];
+                s.life -= dt;
+                if(s.life <= 0) {
+                    scene.remove(s.mesh);
+                    shockwaves.splice(i, 1);
+                } else {
+                    const scale = 1.0 + (s.maxScale * (0.4 - s.life) * 5.0);
+                    s.mesh.scale.set(scale, scale, scale);
+                    s.mesh.material.opacity = s.life * 2.5;
+                    s.mesh.lookAt(camera.position);
+                }
+            }
+        }
+        
+        const keys = { w: false, a: false, s: false, d: false };
+
+        const spidey = { 
+            mesh: null, mixer: null, actions: {}, bones: {}, velocity: new THREE.Vector3(), 
+            state: 'IDLE', health: 150, maxHealth: 150, currentAction: null, currentActionName: null,
+            attackRegistered: false, 
+            combo: { active: false, type: null, count: 0, queued: null }
+        };
+        
+        const venom = { 
+            mesh: null, mixer: null, actions: {}, bones: {}, velocity: new THREE.Vector3(), 
+            state: 'IDLE', health: 2000, maxHealth: 2000, currentAction: null, currentActionName: null,
+            attackRegistered: false, isLocked: false, aiEnabled: false, aiCooldown: 0,
+            jumpCooldown: 0, repositionTimer: 0, prevDist: 10.0, isChasing: false,
+            isEnraged: false // NEW
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x030812);
+            scene.fog = new THREE.FogExp2(0x071022, 0.028);
+
+            const webGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,50,0)]);
+            const webMat = new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.8, transparent: true });
+            webLine = new THREE.Line(webGeo, webMat);
+            webLine.visible = false; 
+            webLine.frustumCulled = false;
+            scene.add(webLine);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); 
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.4;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            composer = new EffectComposer(renderer);
+            const renderPass = new RenderPass(scene, camera);
+            composer.addPass(renderPass);
+
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+            bloomPass.threshold = 0.2; 
+            bloomPass.strength = 1.2; 
+            bloomPass.radius = 0.5;
+            composer.addPass(bloomPass);
+
+            const outputPass = new OutputPass();
+            composer.addPass(outputPass);
+
+            const ambient = new THREE.AmbientLight(0x0c1733, 0.45);
+            scene.add(ambient);
+
+            sunLight = new THREE.DirectionalLight(0x9ad7ff, 3.0);
+            sunLight.position.set(-24, 46, 30);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024; 
+            sunLight.shadow.mapSize.height = 1024;
+            scene.add(sunLight);
+
+            impactLight = new THREE.PointLight(0xffffff, 0, 10, 2);
+            scene.add(impactLight);
+
+            const warmFill = new THREE.DirectionalLight(0xff5a6a, 1.4);
+            warmFill.position.set(26, 18, -8);
+            scene.add(warmFill);
+
+            const rimLight = new THREE.DirectionalLight(0x4fd2ff, 1.2);
+            rimLight.position.set(-18, 22, -34);
+            scene.add(rimLight);
+
+            const neonRed = new THREE.PointLight(0xff2f5f, 1.6, 80, 2.5);
+            neonRed.position.set(-6, 6, 4);
+            scene.add(neonRed);
+
+            const neonBlue = new THREE.PointLight(0x1dd6ff, 1.4, 90, 2.2);
+            neonBlue.position.set(8, 7, -6);
+            scene.add(neonBlue);
+
+            clock = new THREE.Clock();
+
+            window.addEventListener('resize', onResize);
+            
+            setupMobileControls();
+
+            loadAssets();
+        }
+
+        function setupMobileControls() {
+            const joystickZone = document.getElementById('joystick-zone');
+            const knob = document.getElementById('joystick-knob');
+            
+            let joystickActive = false;
+            let startX = 0, startY = 0;
+
+            joystickZone.addEventListener('touchstart', (e) => {
+                SoundSys.init(); 
+                joystickActive = true;
+                const touch = e.touches[0];
+                startX = touch.clientX;
+                startY = touch.clientY;
+            }, {passive: false});
+
+            joystickZone.addEventListener('touchmove', (e) => {
+                if (!joystickActive) return;
+                e.preventDefault(); 
+                const touch = e.touches[0];
+                
+                let deltaX = touch.clientX - startX;
+                let deltaY = touch.clientY - startY;
+                
+                const maxDist = 40;
+                const dist = Math.sqrt(deltaX*deltaX + deltaY*deltaY);
+                if (dist > maxDist) {
+                    const ratio = maxDist / dist;
+                    deltaX *= ratio;
+                    deltaY *= ratio;
+                }
+
+                knob.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+
+                keys.w = deltaY < -10;
+                keys.s = deltaY > 10;
+                keys.a = deltaX < -10;
+                keys.d = deltaX > 10;
+
+            }, {passive: false});
+
+            const resetJoystick = () => {
+                joystickActive = false;
+                knob.style.transform = `translate(-50%, -50%)`;
+                keys.w = false;
+                keys.s = false;
+                keys.a = false;
+                keys.d = false;
+            };
+
+            joystickZone.addEventListener('touchend', resetJoystick);
+            joystickZone.addEventListener('touchcancel', resetJoystick);
+
+            const btnPunch = document.getElementById('btn-punch');
+            const btnKick = document.getElementById('btn-kick');
+            const btnSwing = document.getElementById('btn-swing');
+            const btnDodge = document.getElementById('btn-dodge');
+            const btnShoot = document.getElementById('btn-shoot');
+
+            const handleBtn = (elem, cb) => {
+                elem.addEventListener('touchstart', (e) => {
+                    e.preventDefault(); 
+                    SoundSys.init(); 
+                    if(window.GAME_STATE === 'PLAYING') cb();
+                }, {passive: false});
+            };
+
+            handleBtn(btnPunch, () => triggerSpideyCombo('hand'));
+            handleBtn(btnKick, () => triggerSpideyCombo('leg'));
+            handleBtn(btnShoot, () => shootWeb());
+            handleBtn(btnDodge, () => {
+                if(spidey.mesh) {
+                    SoundSys.playWhoosh();
+                    playOneShot(spidey, 'jump', 1.5);
+                    const back = new THREE.Vector3(0,0,1).applyQuaternion(spidey.mesh.quaternion).negate();
+                    spidey.mesh.position.addScaledVector(back, 4.0);
+                    triggerCameraShake(0.1);
+                }
+            });
+
+            handleBtn(btnSwing, () => {
+                if(spidey.mesh && venom.mesh) {
+                    const dist = spidey.mesh.position.distanceTo(venom.mesh.position);
+                    if(dist < 15 && dist > 3) {
+                        SoundSys.playZip(); 
+                        playOneShot(spidey, 'run', 2.0); 
+                        const dir = new THREE.Vector3().subVectors(venom.mesh.position, spidey.mesh.position).normalize();
+                        dir.y = 0.2; 
+                        spidey.mesh.position.addScaledVector(dir, 3.0); 
+                        triggerCameraShake(0.2);
+                        spidey.mesh.lookAt(venom.mesh.position.x, spidey.mesh.position.y, venom.mesh.position.z);
+                    } else {
+                        playOneShot(spidey, 'swingEnd', 1.3);
+                    }
+                }
+            });
+        }
+
+        function triggerSpideyCombo(type) {
+            if (spidey.state === 'ACTION' && spidey.combo.active) {
+                spidey.combo.queued = type;
+                return;
+            }
+            spidey.combo.active = true;
+            spidey.combo.type = type;
+            spidey.combo.count = 0;
+            executeComboMove();
+        }
+
+        function executeComboMove() {
+            const type = spidey.combo.type;
+            const count = spidey.combo.count;
+            let actionName = '';
+            if (type === 'hand') {
+                actionName = (count % 2 === 0) ? 'punch1' : 'punch2';
+            } else {
+                actionName = (count % 2 === 0) ? 'kick1' : 'kick2';
+            }
+            const speed = 1.8; 
+            playOneShot(spidey, actionName, speed);
+            SoundSys.playWhoosh(); 
+
+            if (spidey.mesh && venom.mesh) {
+                spidey.mesh.lookAt(venom.mesh.position.x, spidey.mesh.position.y, venom.mesh.position.z);
+                const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(spidey.mesh.quaternion);
+                spidey.mesh.position.addScaledVector(fwd, 0.8);
+                triggerCameraShake(SHAKE_SMALL * 0.5);
+            }
+        }
+
+        function continueCombo() {
+            if (spidey.combo.queued) {
+                if (spidey.combo.queued !== spidey.combo.type) {
+                    spidey.combo.type = spidey.combo.queued;
+                    spidey.combo.count = 0;
+                } else {
+                    spidey.combo.count++;
+                }
+                spidey.combo.queued = null;
+                executeComboMove();
+            } else {
+                spidey.combo.active = false;
+                spidey.combo.count = 0;
+                spidey.state = 'IDLE';
+            }
+        }
+
+        function resolveCharacterCollision() {
+            if (!spidey.mesh || !venom.mesh) return;
+            const sHips = spidey.mesh.getObjectByName('mixamorigHips') || spidey.mesh;
+            const vHips = venom.mesh.getObjectByName('mixamorigHips') || venom.mesh.getObjectByName('Hips') || venom.mesh;
+            const sPos = new THREE.Vector3();
+            const vPos = new THREE.Vector3();
+            sHips.getWorldPosition(sPos);
+            vHips.getWorldPosition(vPos);
+            const dx = sPos.x - vPos.x;
+            const dz = sPos.z - vPos.z;
+            const distSq = dx * dx + dz * dz;
+            const minDist = PHYSICS.minSeparation;
+            if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq);
+                let nx = dx / dist;
+                let nz = dz / dist;
+                if (dist < 0.01) { nx = 1; nz = 0; }
+                const overlap = minDist - dist;
+                spidey.mesh.position.x += nx * overlap;
+                spidey.mesh.position.z += nz * overlap;
+            }
+        }
+
+        function updateCombatLogic(dt) {
+            checkAttackHit(spidey, venom, ATTACK_DATA.spidey);
+            checkAttackHit(venom, spidey, ATTACK_DATA.venom);
+        }
+
+        function updateVisualCombo(reset) {
+            const display = document.getElementById('combo-display');
+            if (reset) {
+                visualComboCount = 0;
+                display.classList.remove('combo-active');
+                return;
+            }
+            visualComboCount++;
+            visualComboTimer = 1.5;
+            if (visualComboCount >= 2) { 
+                display.innerText = visualComboCount + " HITS";
+                display.classList.add('combo-active');
+                display.style.transform = "scale(1.3) skewX(-10deg)";
+                setTimeout(() => { display.style.transform = "scale(1.0) skewX(-10deg)"; }, 100);
+            }
+        }
+
+        function checkAttackHit(attacker, defender, attackData) {
+            if (attacker.state !== 'ACTION' || !attacker.currentAction || !attacker.currentActionName) return;
+            if (attacker.attackRegistered) return; 
+            const animName = attacker.currentActionName; 
+            const data = attackData[animName];
+            if (!data) return; 
+
+            const time = attacker.currentAction.time;
+            const clip = attacker.currentAction.getClip();
+            const duration = clip.duration;
+            let isOpen = false;
+            let normTime = time;
+            if(data.normalized || duration > 0) {
+                 normTime = time / duration;
+            }
+            if (normTime >= data.start && normTime <= data.end) isOpen = true;
+            
+            if (isOpen) {
+                const attackerPos = attacker.mesh.position.clone();
+                const defenderPos = defender.mesh.position.clone();
+                const dist = attackerPos.distanceTo(defenderPos);
+                let effectiveRange = data.radius + 1.5; 
+                let isHit = false;
+
+                if(dist < effectiveRange) {
+                    const fwd = new THREE.Vector3(0,0,1).applyQuaternion(attacker.mesh.quaternion).normalize();
+                    const dirToEnemy = new THREE.Vector3().subVectors(defenderPos, attackerPos).normalize();
+                    const dot = fwd.dot(dirToEnemy);
+                    if(dot > -0.2) isHit = true;
+                }
+
+                if (isHit) {
+                    let damageMultiplier = 1.0;
+                    if (defender === spidey && spidey.state === 'ACTION' && spidey.currentActionName === 'swingEnd') {
+                        const sClip = spidey.currentAction.getClip();
+                        const sTime = spidey.currentAction.time;
+                        const sDur = sClip.duration;
+                        const sProg = sTime / sDur;
+                        if (sProg < 0.30) { return; }
+                        damageMultiplier = 0.6;
+                    }
+
+                    attacker.attackRegistered = true;
+                    
+                    let isHeavy = false;
+                    let shakePower = SHAKE_SMALL;
+                    
+                    if (attacker === spidey) {
+                        if (visualComboCount >= 2) {
+                            isHeavy = true;
+                            shakePower = SHAKE_HEAVY;
+                            slowMotionTimer = 0.3; 
+                            fovKick = 15; 
+                            bloomPass.strength = 3.0; 
+                        } else if (visualComboCount === 1) {
+                            shakePower = 0.5;
+                            bloomPass.strength = 1.8;
+                        }
+                    }
+
+                    triggerHitStop();
+                    SoundSys.playImpact(isHeavy); 
+
+                    if(animName.includes('jump')) slowMotionTimer = 0.3; 
+
+                    let damage = data.damage || 10;
+                    
+                    if (attacker === venom) {
+                        damage *= window.DIFFICULTY.damageMult;
+                        damage *= 0.5; // Venom deals less base
+                        if(venom.isEnraged) damage *= 1.5; // Deal more when angry
+                    } else if (attacker === spidey) {
+                        damage *= 3.0; // Spidey buff
+                    }
+
+                    damage = Math.floor(damage * damageMultiplier); 
+
+                    // KNOCKBACK
+                    if(attacker === spidey) {
+                        const pushDir = new THREE.Vector3().subVectors(defenderPos, attackerPos).normalize();
+                        pushDir.y = 0;
+                        defender.mesh.position.addScaledVector(pushDir, 1.0); // Big push
+                    }
+
+                    spawnDamageText(defenderPos, damage, defender === spidey);
+
+                    defender.health = Math.max(0, defender.health - damage);
+                    updateHealthUI();
+                    
+                    const hitPoint = defenderPos.clone().add(new THREE.Vector3(0, 1.5, 0));
+                    const sparkColor = (attacker === spidey) ? 0x1dd6ff : 0xff2f5f;
+                    createParticles(hitPoint, sparkColor);
+                    
+                    impactLight.position.copy(hitPoint);
+                    impactLight.intensity = 8.0;
+                    impactLight.color.setHex(sparkColor);
+                    impactLightTimer = 0.15;
+
+                    if (defender === venom) {
+                        triggerCameraShake(shakePower);
+                        triggerVenomHitReaction();
+                        updateVisualCombo(false); 
+                    } else if (defender === spidey) {
+                        triggerCameraShake(SHAKE_HEAVY);
+                        triggerDamageFlash();
+                        updateVisualCombo(true); 
+                    }
+                }
+            }
+        }
+
+        // --- NEW CINEMATIC ENDING LOGIC ---
+        function startEndingSequence(winner) {
+            window.GAME_STATE = 'CINEMATIC_END';
+            cinematicMode.active = true;
+            cinematicMode.timer = 0;
+            cinematicMode.winner = winner;
+            cinematicMode.startCamPos.copy(camera.position);
+            
+            // UI Hide
+            document.getElementById('ui-layer').style.opacity = 0;
+            document.body.classList.add('cinematic-active'); // Letterbox bars
+
+            // Slow Motion Start
+            slowMotionTimer = 4.0; 
+
+            // Venom Death / Win Logic
+            if (winner === 'spidey') {
+                // Venom Defeated
+                if (venom.currentAction) venom.currentAction.stop();
+                const roar = venom.actions.roar;
+                if(roar) {
+                    roar.reset().setLoop(THREE.LoopOnce).setEffectiveTimeScale(0.3).play(); // Slow agony
+                    venom.currentAction = roar;
+                }
+                // Spidey Heroic Pose
+                if (spidey.currentAction) spidey.currentAction.fadeOut(0.5);
+                spidey.actions.idle.reset().fadeIn(0.5).play();
+                
+                // Story Text
+                setStoryText("THE NIGHTMARE ENDS");
+                setTimeout(() => setStoryText("THE SYMBIOTE RECOILS"), 2500);
+
+            } else {
+                // Spidey Defeated
+                if (spidey.currentAction) spidey.currentAction.stop();
+                const fall = spidey.actions.swingEnd; // Looks like crouching/falling
+                if(fall) {
+                    fall.reset().setLoop(THREE.LoopOnce).clampWhenFinished = true;
+                    fall.setEffectiveTimeScale(0.8).play();
+                    // Manually advance to end frame
+                    setTimeout(() => { fall.paused = true; }, 800);
+                }
+                
+                // Venom Roar
+                if (venom.currentAction) venom.currentAction.fadeOut(0.5);
+                venom.actions.roar.reset().setLoop(THREE.LoopOnce).fadeIn(0.5).play();
+
+                // Story Text
+                setStoryText("DARKNESS CONSUMES");
+                setTimeout(() => setStoryText("HOPE IS LOST"), 2500);
+            }
+
+            // Delayed End Screen
+            setTimeout(() => {
+                window.showEndScreen(winner === 'spidey');
+            }, 5500);
+        }
+
+        function setStoryText(txt) {
+            const el = document.getElementById('story-text');
+            el.style.opacity = 0;
+            setTimeout(() => {
+                el.innerText = txt;
+                el.style.opacity = 1;
+            }, 300);
+        }
+
+        function updateCinematicCamera(dt) {
+            cinematicMode.timer += dt;
+            const t = cinematicMode.timer;
+
+            if (cinematicMode.winner === 'spidey') {
+                // ORBIT VENOM (Defeated Giant)
+                const vPos = venom.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+                const radius = 6.0 - (t * 0.2); // Slight zoom in
+                const speed = 0.5;
+                
+                const x = vPos.x + Math.sin(t * speed + 1) * radius;
+                const z = vPos.z + Math.cos(t * speed + 1) * radius;
+                const y = vPos.y + 0.5 + (t * 0.5); // Slow rise
+
+                camera.position.lerp(new THREE.Vector3(x, y, z), 0.05);
+                camera.lookAt(vPos);
+
+            } else {
+                // LOOK DOWN AT SPIDEY, THEN PAN UP TO VENOM
+                const sPos = spidey.mesh.position.clone();
+                const vPos = venom.mesh.position.clone().add(new THREE.Vector3(0, 3, 0));
+
+                if (t < 3.0) {
+                    // Look at defeat
+                    const camTarget = sPos.clone().add(new THREE.Vector3(2, 3, 2));
+                    camera.position.lerp(camTarget, 0.02);
+                    camera.lookAt(sPos);
+                } else {
+                    // Pan up to monster
+                    const camTarget = sPos.clone().add(new THREE.Vector3(3, 1, 3)); // Low angle looking up
+                    camera.position.lerp(camTarget, 0.02);
+                    
+                    // Interpolate lookAt from Spidey to Venom
+                    const currentLook = sPos.clone().lerp(vPos, (t - 3.0) * 0.5);
+                    camera.lookAt(currentLook);
+                }
+            }
+        }
+
+        function updateHealthUI() {
+            const pPct = (spidey.health / spidey.maxHealth) * 100;
+            document.getElementById('player-hp-fill').style.width = pPct + '%';
+            const vPct = (venom.health / venom.maxHealth) * 100;
+            document.getElementById('boss-hp-fill').style.width = vPct + '%';
+
+            if (DialogueSys.fightEnded) return;
+
+            // ENRAGE TRIGGER
+            if(vPct < 40 && !venom.isEnraged) {
+                venom.isEnraged = true;
+                SoundSys.playEnrage();
+                createParticles(venom.mesh.position, 0xff0000); // Red explosion
+                // Change appearance
+                venom.mesh.traverse(c => {
+                    if(c.isMesh && c.material) {
+                        c.material.emissive.setHex(0xff0000);
+                        c.material.emissiveIntensity = 0.5;
+                        c.material.color.setHex(0xffaaaa);
+                    }
+                });
+                DialogueSys.show('VENOM', "I WILL EAT YOUR SOUL!");
+            }
+
+            if (venom.health <= 0) {
+                DialogueSys.fightEnded = true;
+                venom.aiEnabled = false;
+                startEndingSequence('spidey');
+                return;
+            }
+            if (spidey.health <= 0) {
+                DialogueSys.fightEnded = true;
+                venom.aiEnabled = false;
+                startEndingSequence('venom');
+                return;
+            }
+            if (!DialogueSys.triggered50 && vPct <= 50) {
+                DialogueSys.triggered50 = true;
+                DialogueSys.triggerSequence(DIALOGUE_POOLS.hp50);
+            }
+            if (!DialogueSys.triggered25 && vPct <= 25) {
+                DialogueSys.triggered25 = true;
+                DialogueSys.triggerSequence(DIALOGUE_POOLS.hp25);
+            }
+        }
+
+        function triggerHitStop() { hitStopTimer = HIT_STOP_DURATION; }
+        function triggerCameraShake(amount) { shakeIntensity = amount; }
+        function triggerDamageFlash() {
+            const overlay = document.getElementById('damage-overlay');
+            overlay.style.opacity = '1';
+            setTimeout(() => { overlay.style.opacity = '0'; }, 100);
+        }
+
+        function triggerVenomHitReaction() {
+            if (!venom.mesh) return;
+            if (venom.state === 'IDLE' || venom.state === 'WALK') {
+                const recoilDir = new THREE.Vector3().subVectors(venom.mesh.position, spidey.mesh.position).normalize();
+                recoilDir.y = 0;
+                venom.mesh.position.add(recoilDir.multiplyScalar(0.4)); 
+                const hitAnim = venom.actions.roar; 
+                if (hitAnim) {
+                    if (venom.currentAction && venom.currentAction !== hitAnim) {
+                        venom.currentAction.stop();
+                    }
+                    hitAnim.reset();
+                    hitAnim.setLoop(THREE.LoopOnce);
+                    hitAnim.time = 0;
+                    hitAnim.setEffectiveTimeScale(3.0); 
+                    hitAnim.play();
+                    venom.currentAction = hitAnim;
+                }
+            }
+        }
+
+        function playOneShot(entity, actionKey, speed = 1.0) {
+            const action = entity.actions[actionKey];
+            if (!action) return;
+            if (entity === spidey && entity.currentAction === entity.actions.swingEnd && entity.isLocked) return;
+            if (entity === spidey && entity.state === 'LANDED') {
+                snapToVisualPosition();
+            }
+            entity.state = 'ACTION';
+            if (actionKey === 'swingEnd') {
+                entity.isLocked = true; 
+            } else {
+                entity.isLocked = false; 
+            }
+            entity.attackRegistered = false;
+            entity.currentActionName = actionKey; 
+            const prevAction = entity.currentAction;
+            action.reset();
+            action.setLoop(THREE.LoopOnce);
+            action.clampWhenFinished = true;
+            action.paused = false;
+            action.setEffectiveTimeScale(speed);
+            action.play();
+            if (prevAction && prevAction !== action) {
+                prevAction.crossFadeTo(action, 0.1, false);
+            }
+            entity.currentAction = action;
+        }
+
+        function snapToVisualPosition() {
+            const hips = spidey.mesh.getObjectByName('mixamorigHips');
+            if (hips) {
+                const worldPos = new THREE.Vector3();
+                hips.getWorldPosition(worldPos);
+                const gY = getGroundHeight(worldPos.x, worldPos.z);
+                const safeY = gY !== null ? gY : worldPos.y;
+                spidey.mesh.position.set(worldPos.x, safeY, worldPos.z);
+                hips.position.set(0, 0, 0);
+                spidey.mesh.updateMatrixWorld(true);
+            }
+        }
+
+        function loadAssets() {
+            const manager = new THREE.LoadingManager();
+            const loader = new GLTFLoader(manager);
+            const bar = document.getElementById('progress');
+            const status = document.getElementById('status');
+            manager.onProgress = (url, loaded, total) => {
+                bar.style.width = (loaded / total) * 100 + '%';
+            };
+            const data = {};
+            manager.onLoad = () => {
+                status.innerText = "Processing Physics...";
+                setTimeout(() => {
+                    buildScene(data);
+                    document.getElementById('loader').style.display = 'none';
+                    window.GAME_STATE = 'MENU';
+                    animate();
+                }, 200);
+            };
+            loader.load(ASSETS.rooftop, (g) => data.rooftop = g);
+            loader.load(ASSETS.spiderman, (g) => data.spiderman = g);
+            loader.load(ASSETS.venom, (g) => data.venom = g);
+        }
+
+        function completeVenomAction() {
+            if (venom.state !== 'ACTION') return;
+            // Don't interrupt death animation
+            if (window.GAME_STATE === 'CINEMATIC_END') return;
+
+            const hips = venom.mesh.getObjectByName('mixamorigHips') || venom.mesh.getObjectByName('Hips');
+            if (hips) {
+                venom.mesh.updateMatrixWorld(true);
+                const worldPos = new THREE.Vector3();
+                hips.getWorldPosition(worldPos);
+                const gY = getGroundHeight(worldPos.x, worldPos.z);
+                const safeY = gY !== null ? gY : worldPos.y;
+                venom.mesh.position.set(worldPos.x, safeY, worldPos.z);
+                hips.position.set(0, 0, 0);
+                venom.mesh.updateMatrixWorld(true);
+            }
+            if (venom.currentAction) {
+                venom.currentAction.stop();
+            }
+            venom.state = 'IDLE';
+            venom.isLocked = false;
+            venom.currentActionName = null;
+            venom.velocity.set(0, 0, 0);
+            venom.actions.idle.reset().play();
+            venom.currentAction = venom.actions.idle;
+            venom.mixer.update(0);
+        }
+
+        function cacheBones(charObj) {
+            charObj.mesh.traverse((node) => {
+                if (node.isBone) {
+                    const name = node.name.toLowerCase();
+                    if (name.includes('righthand')) charObj.bones['RightHand'] = node;
+                    if (name.includes('lefthand')) charObj.bones['LeftHand'] = node;
+                    if (name.includes('rightfoot') || name.includes('righttoe')) charObj.bones['RightFoot'] = node;
+                    if (name.includes('leftfoot') || name.includes('lefttoe')) charObj.bones['LeftFoot'] = node;
+                    if (name.includes('spine1') || name.includes('spine')) charObj.bones['Spine'] = node;
+                    if (name.includes('head')) charObj.bones['Head'] = node;
+                }
+            });
+        }
+
+        function buildScene(data) {
+            const roof = data.rooftop.scene;
+            scene.add(roof);
+            roof.traverse(node => {
+                if (node.isMesh) {
+                    node.castShadow = true;
+                    node.receiveShadow = true;
+                    rooftopColliders.push(node);
+                    if (node.name.toLowerCase().includes('venom')) {
+                        node.frustumCulled = false;
+                    }
+                }
+            });
+
+            const roofBox = new THREE.Box3().setFromObject(roof);
+            const roofCenter = roofBox.getCenter(new THREE.Vector3());
+
+            setupCharacter(spidey, data.spiderman, 1.0);
+            cacheBones(spidey); 
+            const sAnims = data.spiderman.animations;
+            
+            spidey.actions.idle = spidey.mixer.clipAction(findClip(sAnims, ['standing idle']));
+            spidey.actions.run = spidey.mixer.clipAction(findClip(sAnims, ['run', 'sprint'], ['swing']));
+            spidey.actions.kick1 = spidey.mixer.clipAction(findClip(sAnims, ['leg kick']));
+            spidey.actions.kick2 = spidey.mixer.clipAction(findClip(sAnims, ['leg kick 2']));
+            spidey.actions.punch1 = spidey.mixer.clipAction(findClip(sAnims, ['punch 1']));
+            spidey.actions.punch2 = spidey.mixer.clipAction(findClip(sAnims, ['double punch', 'double punches', 'punch 2', 'punch2'], ['swing', 'end']));
+            spidey.actions.swingEnd = spidey.mixer.clipAction(findClip(sAnims, ['end swinging']));
+            spidey.actions.jump = spidey.mixer.clipAction(findClip(sAnims, ['jump'], ['run', 'punch']));
+
+            spidey.mixer.addEventListener('finished', (e) => {
+                if (spidey.combo.active && (e.action === spidey.actions.punch1 || e.action === spidey.actions.punch2 || e.action === spidey.actions.kick1 || e.action === spidey.actions.kick2)) {
+                    continueCombo();
+                    return;
+                }
+                if (e.action === spidey.actions.swingEnd) {
+                    spidey.state = 'LANDED';
+                    e.action.paused = true;
+                    spidey.velocity.set(0, 0, 0);
+                    const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                    if (hips) {
+                        const hipsW = new THREE.Vector3();
+                        hips.getWorldPosition(hipsW);
+                        const gY = getGroundHeight(hipsW.x, hipsW.z);
+                        if (gY !== null) {
+                            const diff = hipsW.y - (gY + 0.95);
+                            spidey.mesh.position.y -= diff;
+                            spidey.mesh.updateMatrixWorld(true);
+                        }
+                    }
+                    spidey.isLocked = false;
+                    return;
+                }
+                if (spidey.state === 'ACTION') {
+                    spidey.state = 'IDLE';
+                }
+            });
+
+            spidey.state = 'IDLE';
+            spidey.currentAction = spidey.actions.idle;
+            spidey.actions.idle.play();
+
+            const sX = 33.0;
+            const sZ = roofCenter.z - 24.0;
+            const sRayY = getGroundHeight(sX, sZ);
+            
+            spidey.mesh.position.set(sX, sRayY !== null ? sRayY : -10, sZ);
+            spidey.mesh.rotation.y = Math.PI;
+            SPAWN_POINTS.spidey.copy(spidey.mesh.position);
+
+            setupCharacter(venom, data.venom, 42.0);
+            cacheBones(venom); 
+            const vAnims = data.venom.animations;
+            
+            venom.actions.walk = venom.mixer.clipAction(findClip(vAnims, ['use this run']));
+            venom.actions.idle = venom.mixer.clipAction(findClip(vAnims, ['idle'], ['roaring']));
+            venom.actions.roar = venom.mixer.clipAction(findClip(vAnims, ['roaring idle']));
+            venom.actions.punch1 = venom.mixer.clipAction(findClip(vAnims, ['punch'], ['punch 2']));
+            venom.actions.punch2 = venom.mixer.clipAction(findClip(vAnims, ['punch 2']));
+            venom.actions.jumpAttack = venom.mixer.clipAction(findClip(vAnims, ['jump attack']));
+
+            venom.mixer.addEventListener('finished', (e) => {
+                if (venom.state === 'ACTION') {
+                    completeVenomAction();
+                }
+            });
+
+            venom.state = 'IDLE';
+            venom.currentAction = venom.actions.idle;
+            venom.actions.idle.play();
+
+            const vX = 33.0;
+            const vZ = roofCenter.z - 44.0;
+            const vRayY = getGroundHeight(vX, vZ);
+            
+            venom.mesh.position.set(vX, vRayY !== null ? vRayY : -10, vZ);
+            venom.mesh.lookAt(spidey.mesh.position.x, venom.mesh.position.y, spidey.mesh.position.z);
+            SPAWN_POINTS.venom.copy(venom.mesh.position);
+        }
+
+        function setupCharacter(charObj, gltf, scale) {
+            charObj.mesh = gltf.scene;
+            charObj.mesh.scale.set(scale, scale, scale);
+            charObj.mesh.traverse(c => {
+                if (c.isMesh) {
+                    c.castShadow = true;
+                    c.frustumCulled = false;
+                }
+            });
+            scene.add(charObj.mesh);
+            charObj.mixer = new THREE.AnimationMixer(charObj.mesh);
+            mixers.push(charObj.mixer);
+        }
+
+        function findClip(list, keys, excludes = []) {
+            return list.find(c => {
+                const name = c.name.toLowerCase();
+                const matchesKey = keys.some(k => name.includes(k));
+                const matchesExclude = excludes.some(e => name.includes(e));
+                return matchesKey && !matchesExclude;
+            }) || list[0];
+        }
+
+        function getGroundHeight(x, z) {
+            const raycaster = new THREE.Raycaster();
+            raycaster.set(new THREE.Vector3(x, 500, z), new THREE.Vector3(0, -1, 0));
+            const hits = raycaster.intersectObjects(rooftopColliders, true);
+            return hits.length > 0 ? hits[0].point.y : null;
+        }
+
+        function updateVenomAI(dt) {
+            if (window.GAME_STATE !== 'PLAYING') return;
+            if (!venom.mesh || !spidey.mesh || !venom.aiEnabled) return;
+            if (venom.aiCooldown > 0) venom.aiCooldown -= dt;
+            if (venom.jumpCooldown > 0) venom.jumpCooldown -= dt;
+            if (venom.repositionTimer > 0) venom.repositionTimer -= dt;
+
+            const vPos = venom.mesh.position;
+            const sPos = spidey.mesh.position;
+            const dist = vPos.distanceTo(sPos);
+            const ATTACK_RANGE = 2.5;
+            
+            // Enraged Speed
+            let speedMod = 1.0;
+            if(venom.isEnraged) speedMod = 1.4;
+            const WALK_SPEED = 8.0 * speedMod;
+
+            if (venom.state === 'ACTION') return;
+            if (dist > 2.5 && venom.prevDist <= 2.5) {
+                venom.repositionTimer = 0.4; 
+            }
+            venom.prevDist = dist;
+
+            if (!venom.isChasing) {
+                if (dist < PHYSICS.chaseStartDistance) venom.isChasing = true;
+            } else {
+                if (dist > PHYSICS.chaseStopDistance) venom.isChasing = false;
+            }
+
+            if (!venom.isChasing) {
+                 if (venom.state !== 'IDLE') {
+                    fadeToAction(venom, 'idle', 0.2);
+                    venom.state = 'IDLE';
+                }
+                const lookPos = new THREE.Vector3(sPos.x, vPos.y, sPos.z);
+                const dummy = new THREE.Object3D();
+                dummy.position.copy(vPos);
+                dummy.lookAt(lookPos);
+                venom.mesh.quaternion.slerp(dummy.quaternion, 2.0 * dt);
+                return;
+            }
+
+            let targetDir = new THREE.Vector3().subVectors(sPos, vPos).normalize();
+            targetDir.y = 0; 
+            const rayOrigin = vPos.clone();
+            rayOrigin.y += 1.5; 
+            const currentFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(venom.mesh.quaternion).normalize();
+            currentFwd.y = 0;
+            const raycaster = new THREE.Raycaster(rayOrigin, currentFwd, 0, 5.0); 
+            const hits = raycaster.intersectObjects(rooftopColliders);
+
+            if (hits.length > 0) {
+                const leftDir = currentFwd.clone().applyAxisAngle(new THREE.Vector3(0,1,0), Math.PI / 3);
+                raycaster.set(rayOrigin, leftDir);
+                const leftHits = raycaster.intersectObjects(rooftopColliders);
+                const rightDir = currentFwd.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -Math.PI / 3);
+                raycaster.set(rayOrigin, rightDir);
+                const rightHits = raycaster.intersectObjects(rooftopColliders);
+
+                if (leftHits.length === 0) targetDir = leftDir; 
+                else if (rightHits.length === 0) targetDir = rightDir;
+                else targetDir = currentFwd.clone().applyAxisAngle(new THREE.Vector3(0,1,0), Math.PI / 2);
+            }
+
+            const lookTarget = vPos.clone().add(targetDir);
+            const dummy = new THREE.Object3D();
+            dummy.position.copy(vPos);
+            dummy.lookAt(lookTarget);
+            venom.mesh.quaternion.slerp(dummy.quaternion, 8.0 * dt); 
+
+            if (venom.repositionTimer > 0) {
+                if (venom.state !== 'WALK') {
+                    fadeToAction(venom, 'walk', 0.1); 
+                    venom.state = 'WALK';
+                }
+                const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(venom.mesh.quaternion);
+                const velocity = fwd.multiplyScalar(WALK_SPEED * dt);
+                const nextPos = vPos.clone().add(velocity);
+                const nextGround = getGroundHeight(nextPos.x, nextPos.z);
+                if (nextGround !== null && Math.abs(nextGround - vPos.y) < 2.0) {
+                    venom.mesh.position.add(velocity);
+                }
+                return; 
+            }
+
+            if (dist > ATTACK_RANGE) {
+                if (venom.isChasing && dist > 7.0 && dist < 18.0 && venom.jumpCooldown <= 0 && venom.aiCooldown <= 0 && venom.state !== 'ACTION') {
+                     if (Math.random() < 0.05) { // Increased jump chance
+                         playOneShot(venom, 'jumpAttack');
+                         venom.jumpCooldown = 6.0; 
+                         venom.aiCooldown = 1.0; 
+                         return;
+                     }
+                }
+
+                if (venom.state !== 'WALK') {
+                    fadeToAction(venom, 'walk', 0.2);
+                    venom.state = 'WALK';
+                }
+                const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(venom.mesh.quaternion);
+                const velocity = fwd.multiplyScalar(WALK_SPEED * dt);
+                const nextPos = vPos.clone().add(velocity);
+                const nextGround = getGroundHeight(nextPos.x, nextPos.z);
+                if (nextGround !== null && Math.abs(nextGround - vPos.y) < 2.0) {
+                    venom.mesh.position.add(velocity);
+                }
+            } else {
+                if (venom.state === 'WALK') {
+                    fadeToAction(venom, 'idle', 0.2);
+                    venom.state = 'IDLE';
+                }
+                const closeLook = new THREE.Vector3(sPos.x, vPos.y, sPos.z);
+                dummy.lookAt(closeLook);
+                venom.mesh.quaternion.slerp(dummy.quaternion, 10.0 * dt); 
+
+                if (venom.aiCooldown <= 0) {
+                    const r = Math.random();
+                    if (r < 0.6) {
+                        playOneShot(venom, 'punch1');
+                        venom.aiCooldown = (1.5 + Math.random()) * window.DIFFICULTY.cooldownMult;
+                    } else {
+                        playOneShot(venom, 'punch2');
+                        venom.aiCooldown = 4.0 * window.DIFFICULTY.cooldownMult;
+                    }
+                    if(venom.isEnraged) venom.aiCooldown *= 0.5; // Fast attacks
+                }
+            }
+        }
+
+        function updateSpidey(dt) {
+            if (!spidey.mesh) return;
+
+            if (gameplayStartDelay > 0) {
+                gameplayStartDelay -= dt;
+                spidey.mesh.position.copy(SPAWN_POINTS.spidey);
+                spidey.velocity.set(0,0,0);
+                return;
+            }
+
+            let showWeb = false;
+            if (spidey.state === 'ACTION' && spidey.currentAction === spidey.actions.swingEnd) {
+                const clip = spidey.currentAction.getClip();
+                const time = spidey.currentAction.time;
+                const duration = clip.duration;
+                const progress = time / duration;
+                if (progress < 0.50) {
+                    const hand = spidey.bones['RightHand'];
+                    if (hand) {
+                        const start = new THREE.Vector3();
+                        hand.getWorldPosition(start);
+                        start.y -= 0.1; 
+                        const end = start.clone().add(new THREE.Vector3(0, 50, 0));
+                        webLine.geometry.setFromPoints([start, end]);
+                        webLine.geometry.attributes.position.needsUpdate = true;
+                        showWeb = true;
+                    }
+                }
+            }
+            webLine.visible = showWeb;
+
+            let rot = 0;
+            let speed = 0;
+
+            if (window.GAME_STATE === 'PLAYING') {
+                if (spidey.state !== 'ACTION') {
+                    if (keys.a) rot = PHYSICS.rotateSpeed;
+                    if (keys.d) rot = -PHYSICS.rotateSpeed;
+                    if (keys.w) speed = PHYSICS.walkSpeed;
+                    if (keys.s) speed = -PHYSICS.walkSpeed * 0.6;
+                }
+            }
+
+            let isMoving = (speed !== 0 || rot !== 0);
+
+            if (spidey.state === 'LANDED') {
+                if (isMoving) {
+                    const groundY = getGroundHeight(spidey.mesh.position.x, spidey.mesh.position.z);
+                    snapToVisualPosition();
+                    if (spidey.actions.swingEnd) spidey.actions.swingEnd.stop();
+                    const runAction = spidey.actions.run;
+                    if (runAction) {
+                        runAction.reset();
+                        runAction.setEffectiveWeight(1);
+                        runAction.play();
+                        spidey.currentAction = runAction;
+                    }
+                    spidey.mixer.update(0);
+                    spidey.mesh.updateMatrixWorld(true);
+                    const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                    if (hips && groundY !== null) {
+                        const hipsWorld = new THREE.Vector3();
+                        hips.getWorldPosition(hipsWorld);
+                        const targetHipsY = groundY + 0.95;
+                        const offset = hipsWorld.y - targetHipsY;
+                        spidey.mesh.position.y -= offset;
+                        spidey.mesh.updateMatrixWorld(true);
+                    }
+                    spidey.state = 'RUN';
+                } else {
+                    return; 
+                }
+            }
+
+            if (spidey.state === 'ACTION' && spidey.currentAction === spidey.actions.swingEnd) {
+                const clip = spidey.currentAction.getClip();
+                const time = spidey.currentAction.time;
+                const duration = clip.duration;
+                const progress = time / duration;
+
+                if (progress > 0.5) {
+                    const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                    if (hips) {
+                        const hipsW = new THREE.Vector3();
+                        hips.getWorldPosition(hipsW);
+                        const gY = getGroundHeight(hipsW.x, hipsW.z);
+                        if (gY !== null) {
+                            const targetHipY = gY + 0.95;
+                            const currentY = hipsW.y;
+                            if (currentY > targetHipY) {
+                                const timeRemaining = Math.max(0.01, duration - time);
+                                const dist = currentY - targetHipY;
+                                const requiredSpeed = (dist / timeRemaining) * 2.0;
+                                spidey.mesh.position.y -= requiredSpeed * dt;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (spidey.state !== 'LANDED' && spidey.currentAction !== spidey.actions.swingEnd) {
+                if (rot !== 0) spidey.mesh.rotation.y += rot * dt;
+
+                if (isMoving) {
+                    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), spidey.mesh.rotation.y);
+                    const velocity = fwd.multiplyScalar(speed * dt);
+                    const nextPos = spidey.mesh.position.clone().add(velocity);
+                    const nextGround = getGroundHeight(nextPos.x, nextPos.z);
+
+                    if (nextGround !== null && Math.abs(nextGround - spidey.mesh.position.y) < PHYSICS.snapDistance) {
+                        spidey.mesh.position.x = nextPos.x;
+                        spidey.mesh.position.z = nextPos.z;
+                    }
+
+                    if (spidey.state !== 'ACTION' && spidey.state !== 'RUN') { 
+                        fadeToAction(spidey, 'run', 0.05); 
+                        spidey.state = 'RUN'; 
+                    }
+                    if (spidey.state === 'RUN' && spidey.currentAction === spidey.actions.run) {
+                        if (speed < 0) spidey.currentAction.setEffectiveTimeScale(-1);
+                        else spidey.currentAction.setEffectiveTimeScale(1);
+                    }
+                } else {
+                    if (spidey.state !== 'ACTION' && spidey.state !== 'IDLE') {
+                        fadeToAction(spidey, 'idle', 0.05);
+                        spidey.state = 'IDLE';
+                    }
+                }
+
+                const groundY = getGroundHeight(spidey.mesh.position.x, spidey.mesh.position.z);
+                if (groundY !== null) {
+                    spidey.mesh.position.y = groundY;
+                    spidey.velocity.y = 0;
+                } else {
+                    spidey.velocity.y -= PHYSICS.gravity * dt;
+                    spidey.mesh.position.y += spidey.velocity.y * dt;
+                    if (spidey.mesh.position.y < -30) spidey.mesh.position.set(33.0, -10.0, -24.0);
+                }
+            }
+        }
+
+        function fadeToAction(entity, name, duration = 0.2) {
+            const nextAction = entity.actions[name];
+            const prevAction = entity.currentAction;
+            if (prevAction !== nextAction) {
+                if (prevAction) prevAction.fadeOut(duration);
+                if (nextAction) {
+                    nextAction.reset().fadeIn(duration).play();
+                    entity.currentAction = nextAction;
+                }
+            }
+        }
+
+        function updateIntro(dt) {
+            if (introTimer <= 0) return;
+            introTimer -= dt;
+            const progress = 1.0 - (introTimer / INTRO_DURATION);
+            const venomPos = venom.mesh.position.clone();
+            venomPos.y += 3.0; 
+            const startCamPos = venomPos.clone().add(new THREE.Vector3(0, 0, 5)); 
+            const spideyPos = spidey.mesh.position.clone();
+            spideyPos.y += 1.0;
+            const endCamOffset = new THREE.Vector3(0, 2.5, -6.0).applyQuaternion(spidey.mesh.quaternion);
+            const endCamPos = spideyPos.clone().add(endCamOffset);
+            const t = progress * progress * (3.0 - 2.0 * progress);
+            camera.position.lerpVectors(startCamPos, endCamPos, t);
+            const startLook = venomPos;
+            const endLook = spideyPos.clone().add(new THREE.Vector3(0, 0.5, 0));
+            currentLookAt.lerpVectors(startLook, endLook, t);
+            camera.lookAt(currentLookAt);
+            if (progress > 0.8) {
+                document.getElementById('cinematic-text').style.opacity = 0;
+            }
+            if (introTimer <= 0) {
+                startGameplayAfterIntro();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            let dt = clock.getDelta();
+            
+            if (slowMotionTimer > 0) {
+                slowMotionTimer -= dt;
+                dt *= 0.15; 
+            }
+            
+            if (impactLightTimer > 0) {
+                impactLightTimer -= dt;
+                impactLight.intensity = Math.max(0, impactLightTimer * 50);
+            }
+
+            if(bloomPass && bloomPass.strength > 1.2) {
+                bloomPass.strength -= dt * 5.0;
+                if(bloomPass.strength < 1.2) bloomPass.strength = 1.2;
+            }
+            
+            const realDt = dt; 
+
+            if (sunLight) {
+                const time = Date.now() * 0.0001;
+                sunLight.position.x = Math.cos(time) * 30;
+                sunLight.position.z = Math.sin(time) * 30;
+                sunLight.lookAt(0,0,0);
+            }
+
+            mixers.forEach(m => m.update(dt));
+            
+            updateParticles(dt);
+            updateWebProjectiles(dt);
+            updateFloatingTexts(realDt);
+
+            if (window.GAME_STATE === 'INTRO') {
+                updateIntro(realDt);
+                composer.render();
+                return;
+            }
+
+            // Cinematic Logic
+            if (window.GAME_STATE === 'CINEMATIC_END') {
+                updateCinematicCamera(realDt);
+                composer.render();
+                return;
+            }
+
+            if (hitStopTimer > 0) {
+                hitStopTimer -= dt;
+                dt = 0; 
+            }
+
+            if (visualComboCount > 0) {
+                visualComboTimer -= realDt;
+                if (visualComboTimer <= 0) {
+                    updateVisualCombo(true); 
+                }
+            }
+
+            if (venom.state === 'ACTION' && venom.currentAction) {
+                const clip = venom.currentAction.getClip();
+                if (venom.currentAction.time >= clip.duration - 0.1) { 
+                    completeVenomAction();
+                }
+            }
+
+            updateSpidey(dt);
+            updateVenomAI(dt); 
+            
+            if (window.GAME_STATE === 'PLAYING') {
+                resolveCharacterCollision();
+                updateCombatLogic(dt);
+                
+                if (venom.mesh && spidey.mesh) {
+                    const dist = spidey.mesh.position.distanceTo(venom.mesh.position);
+                    DialogueSys.update(realDt, dist, spidey.state, venom.state);
+                }
+            }
+
+            if (venom.mesh) {
+                const groundY = getGroundHeight(venom.mesh.position.x, venom.mesh.position.z);
+                if (groundY !== null) venom.mesh.position.y = groundY;
+            }
+
+            if (spidey.mesh) {
+                const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                let targetPos = new THREE.Vector3();
+                if (hips) {
+                    hips.getWorldPosition(targetPos);
+                } else {
+                    targetPos.copy(spidey.mesh.position);
+                    targetPos.y += 1.0;
+                }
+                const desiredLookAt = targetPos.clone().add(new THREE.Vector3(0, 0.5, 0));
+                currentLookAt.lerp(desiredLookAt, 0.1);
+                
+                let camOffset = new THREE.Vector3(0, 2.8, -6.5); 
+                let lerpSpeed = PHYSICS.cameraLerp;
+
+                if (spidey.state === 'RUN') {
+                    camOffset.set(0, 1.8, -5.0);
+                    lerpSpeed = 0.08;
+                } else if (spidey.state === 'ACTION') {
+                    if (spidey.currentActionName === 'jump') {
+                        camOffset.set(0, 3.0, -8.0);
+                    } else {
+                        camOffset.set(1.8, 1.8, -4.0); 
+                    }
+                    lerpSpeed = 0.15; 
+                }
+
+                if (hitStopTimer > 0 || fovKick > 0) {
+                    camOffset.z += (1.5 + fovKick * 0.1);
+                    if(fovKick > 0) fovKick -= realDt * 30.0;
+                }
+
+                const rotatedOffset = camOffset.applyQuaternion(spidey.mesh.quaternion);
+                const desiredPos = targetPos.clone().add(rotatedOffset);
+                camera.position.lerp(desiredPos, lerpSpeed);
+                camera.lookAt(currentLookAt);
+            }
+
+            if (shakeIntensity > 0) {
+                const rx = (Math.random() - 0.5) * shakeIntensity;
+                const ry = (Math.random() - 0.5) * shakeIntensity;
+                const rz = (Math.random() - 0.5) * shakeIntensity;
+                camera.position.add(new THREE.Vector3(rx, ry, rz));
+                shakeIntensity -= realDt * 2.0; 
+                if (shakeIntensity < 0) shakeIntensity = 0;
+            }
+
+            composer.render();
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WWE Phase 4: Reliable Hit Detection + Visuals + Floating Taunts</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Arial Black', sans-serif;
+            user-select: none;
+        }
+        
+        /* --- VISUAL FX LAYERS --- */
+        #damage-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 50; /* Above UI */
+        }
+
+        /* Red Flash Overlay for Player Hard Hits */
+        #hard-hit-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,0,0,0.35) 0%, rgba(0,0,0,0.0) 55%);
+            opacity: 0;
+            transition: opacity 0.15s ease-out;
+            z-index: 9999;
+        }
+
+        .damage-number {
+            position: absolute;
+            font-family: 'Arial Black', sans-serif;
+            font-weight: 900;
+            color: #ffcc00; /* Default light punch color */
+            /* Thinner outline for smaller text */
+            text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; 
+            font-size: 20px; /* Reduced from 32px */
+            opacity: 1;
+            transform: translate(-50%, -50%);
+            animation: floatUp 0.8s ease-out forwards;
+            white-space: nowrap;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            20% { transform: translate(-50%, -150%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -300%) scale(1.0); opacity: 0; }
+        }
+
+        /* --- TAUNT SYSTEM UI --- */
+        .taunt-box {
+            position: fixed; /* Controlled by JS */
+            max-width: 260px;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.85);
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 0.9rem;
+            line-height: 1.3;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease-out;
+            z-index: 9999;
+            text-shadow: 0 0 2px rgba(0,0,0,1);
+            border-bottom: 3px solid #ffcc00; /* Visual accent */
+            text-align: center;
+            /* Text align & Transform are handled in JS */
+        }
+
+        /* --- UI LAYER --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        /* Controls Panel (In-Game) */
+        .controls-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px;
+            border-left: 4px solid #ffcc00;
+            border-radius: 4px;
+            font-family: sans-serif;
+            font-size: 13px;
+        }
+        .controls-panel h1 { margin: 0 0 10px 0; font-size: 16px; color: #ffcc00; text-transform: uppercase; }
+        .key { font-weight: bold; color: #000; background: #fff; padding: 2px 6px; border-radius: 3px; margin-right: 5px; }
+        .row { margin-bottom: 5px; }
+
+        /* HUD: Top Center (Timer) */
+        .hud-top {
+            width: 100%;
+            text-align: center;
+            padding-top: 10px;
+        }
+        .timer-box {
+            display: inline-block;
+            background: linear-gradient(180deg, #333, #000);
+            border: 2px solid #555;
+            padding: 5px 20px;
+            transform: skewX(-10deg);
+        }
+        /* REMOVED .round-label style as per request */
+        
+        .timer-val {
+            color: white;
+            font-size: 32px;
+            font-weight: 900;
+        }
+
+        /* HUD: Bottom Bars */
+        .hud-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 20px 40px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Fighter Card */
+        .fighter-card {
+            width: 400px;
+            max-width: 40%;
+        }
+        .name-plate {
+            background: black;
+            color: white;
+            font-size: 24px;
+            padding: 5px 15px;
+            display: inline-block;
+            text-transform: uppercase;
+            font-style: italic;
+            border-top: 3px solid #ffcc00;
+            transform: skewX(-15deg);
+            margin-bottom: 5px;
+        }
+        /* Health Bar */
+        .health-track {
+            height: 25px;
+            background: #333;
+            border: 2px solid #fff;
+            position: relative;
+            transform: skewX(-15deg);
+            margin-bottom: 4px;
+        }
+        .health-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
+            transition: width 0.2s ease-out;
+        }
+        .health-text {
+            position: absolute;
+            right: 10px;
+            top: 2px;
+            font-size: 14px;
+            color: white;
+            font-family: sans-serif;
+            font-weight: bold;
+            transform: skewX(15deg);
+            text-shadow: 1px 1px 2px black;
+        }
+        /* Stamina Bar */
+        .stamina-track {
+            height: 16px;
+            background: #1a1a1a;
+            border: 1px solid #777;
+            position: relative;
+            transform: skewX(-15deg);
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        .stamina-fill {
+            height: 100%;
+            width: 100%;
+            background: #00ccff;
+            transition: width 0.1s linear, background-color 0.3s ease; 
+        }
+        /* New Text for Stamina */
+        .stamina-text {
+            position: absolute;
+            left: 5px;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.9);
+            font-family: sans-serif;
+            font-weight: bold;
+            text-shadow: 1px 1px 1px #000;
+            transform: skewX(15deg);
+            pointer-events: none;
+        }
+
+        /* Pulse Animation for Low Stamina */
+        .stamina-low-pulse {
+            animation: stamina-pulse 0.8s infinite alternate;
+        }
+
+        @keyframes stamina-pulse {
+            0% { opacity: 1.0; box-shadow: 0 0 2px #ff3300; }
+            100% { opacity: 0.6; box-shadow: 0 0 10px #ff3300; }
+        }
+
+        /* KO Message */
+        #ko-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            display: none;
+            z-index: 100;
+        }
+        .ko-text {
+            font-size: 80px;
+            color: #ffcc00;
+            text-shadow: 0 0 20px rgba(255, 204, 0, 0.5), 4px 4px 0px black;
+            margin: 0;
+            animation: pulse 1s infinite alternate;
+        }
+        .ko-sub {
+            font-size: 24px;
+            color: white;
+            margin-top: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 5px 15px;
+            border-radius: 4px;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        /* --- START MENU OVERLAY --- */
+        #start-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000; /* Top most */
+            pointer-events: auto;
+        }
+        
+        .menu-title {
+            font-size: 64px;
+            color: #ffcc00;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 40px;
+            text-shadow: 0 0 20px rgba(255, 204, 0, 0.6);
+            font-style: italic;
+            border-bottom: 4px solid #ffcc00;
+            padding-bottom: 10px;
+        }
+
+        .menu-btn {
+            background: transparent;
+            border: 2px solid white;
+            color: white;
+            font-family: 'Arial Black', sans-serif;
+            font-size: 24px;
+            padding: 10px 40px;
+            margin: 10px;
+            cursor: pointer;
+            width: 300px;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            transform: skewX(-10deg);
+        }
+
+        .menu-btn:hover {
+            background: #ffcc00;
+            color: black;
+            border-color: #ffcc00;
+            transform: skewX(-10deg) scale(1.05);
+        }
+
+        #menu-controls-detail {
+            margin-top: 20px;
+            color: #ccc;
+            font-family: sans-serif;
+            font-size: 14px;
+            text-align: left;
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 4px;
+            display: none; /* Hidden by default */
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            font-family: sans-serif;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+            z-index: 2001; /* Above menu if still loading */
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Loading WWE Phase 4 (Visual Polish)...</div>
+    
+    <!-- DAMAGE VISUAL CONTAINER -->
+    <div id="damage-container"></div>
+    
+    <!-- HARD HIT FLASH OVERLAY -->
+    <div id="hard-hit-flash"></div>
+
+    <!-- TAUNT BOXES (FLOATING) -->
+    <div id="taunt-cena" class="taunt-box"></div>
+    <div id="taunt-rock" class="taunt-box"></div>
+
+    <!-- START MENU -->
+    <div id="start-menu">
+        <h1 class="menu-title" id="menu-title-text">WWE SHOWDOWN</h1>
+        <button class="menu-btn" id="btn-play">PLAY</button>
+        <button class="menu-btn" id="btn-controls">CONTROLS</button>
+        <button class="menu-btn" id="btn-restart">RESTART</button>
+        
+        <div id="menu-controls-detail">
+            <p><span style="color:#ffcc00; font-weight:bold;">W A S D</span> - Move Fighter</p>
+            <p><span style="color:#ffcc00; font-weight:bold;">J / K</span> - Light Punch</p>
+            <p><span style="color:#ffcc00; font-weight:bold;">L</span> - Hard Punch</p>
+            <p><span style="color:#ffcc00; font-weight:bold;">ESC</span> - Pause Menu</p>
+        </div>
+    </div>
+
+    <!-- UI LAYER -->
+    <div id="ui-layer">
+        <!-- In-game controls hint, kept for visibility during play -->
+        <div class="controls-panel">
+            <h1>Controls</h1>
+            <div class="row"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> Move</div>
+            <div class="row"><span class="key">J</span> Light Punch (6 Stamina)</div>
+            <div class="row"><span class="key">K</span> Light Punch (6 Stamina)</div>
+            <div class="row"><span class="key">L</span> Hard Punch (14 Stamina)</div>
+            <div class="row" style="margin-top:10px;"><span class="key">ESC</span> Pause</div>
+        </div>
+
+        <div class="hud-top">
+            <div class="timer-box">
+                <!-- REMOVED ROUND 1 LABEL -->
+                <div class="timer-val" id="timer-display">5:00</div>
+            </div>
+        </div>
+
+        <div id="ko-screen">
+            <h1 class="ko-text" id="winner-text">PLAYER 1 WINS!</h1>
+            <div class="ko-sub">PRESS 'R' TO RESTART</div>
+        </div>
+
+        <div class="hud-bottom">
+            <div class="fighter-card">
+                <div class="name-plate">PLAYER 1</div>
+                <div class="health-track">
+                    <div class="health-fill" id="p1-health-bar"></div>
+                    <div class="health-text" id="p1-health-text">180 / 180</div>
+                </div>
+                <div class="stamina-track">
+                    <div class="stamina-fill" id="p1-stamina-bar"></div>
+                    <!-- Added Text for Stamina -->
+                    <div class="stamina-text" id="p1-stamina-text">100 / 100</div>
+                </div>
+            </div>
+            <div class="fighter-card" style="text-align: right;">
+                <div class="name-plate" style="background: #cc0000; border-color: #fff;">PLAYER 2</div>
+                <div class="health-track">
+                    <div class="health-fill" id="p2-health-bar" style="background: linear-gradient(90deg, #ff0000, #ff9900);"></div>
+                    <div class="health-text" id="p2-health-text">180 / 180</div>
+                </div>
+                <div class="stamina-track">
+                    <div class="stamina-fill" id="p2-stamina-bar" style="background: #ffaa00; box-shadow: 0 0 5px #ffaa00;"></div>
+                    <div class="stamina-text" id="p2-stamina-text">100 / 100</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // --- Global Config ---
+        const CONFIG = {
+            minSeparation: 0.8, 
+            moveSpeed: 3.5, 
+            aiMoveSpeed: 2.2,
+            scale: 1.15,
+            camOffset: new THREE.Vector3(0, 8, 14),
+            
+            // Combat & Stamina Config (REBALANCED SYSTEM)
+            damage: { light: 7, hard: 16 }, 
+            stamina: {
+                max: 100,
+                costLight: 6,
+                costHard: 14,
+                regenIdle: 10,
+                regenMoving: 5
+            },
+            scaling: {
+                damageMin: 0.6, 
+                speedMin: 0.7,  
+                moveMin: 0.75   
+            },
+            cooldowns: { light: 0.25, hard: 0.6 },
+            
+            hitWindows: {
+                left: { start: 0.35, end: 0.80 },
+                right: { start: 0.35, end: 0.80 },
+                hard: { start: 0.45, end: 0.90 } 
+            },
+
+            ranges: { 
+                light: { max: 1.6 },
+                hard: { max: 1.6 } 
+            },
+            
+            hitAngles: {
+                light: 60 * (Math.PI / 180),
+                hard: 70 * (Math.PI / 180)
+            },
+            
+            knockback: { light: 0.25, hard: 0.45 },
+            stun: { light: 0.25, hard: 0.45 },
+            animSpeed: { light: 1.8, hard: 1.6 }
+        };
+        
+        const RING_WALLS = { minX: -3.5, maxX: 3.5, minZ: -3.5, maxZ: 3.5 };
+
+        const ASSETS = {
+            ring: 'https://raw.githubusercontent.com/enigma-glitch11/1ARENA/main/ring.glb',
+            cena: 'https://raw.githubusercontent.com/enigma-glitch11/1CENA/main/final%20version%20john%20cenaaa.glb',
+            rock: 'https://raw.githubusercontent.com/enigma-glitch11/1ROCK/main/rock%20final%20version.glb'
+        };
+
+        // --- TAUNT DATA ---
+        const TAUNTS = {
+            CENA: {
+                common: [
+                    "That all you got?",
+                    "Swing harder, grandma!",
+                    "Wake up, Player 2!",
+                    "You trained on TikTok, huh?",
+                    "Is this a fight or a warm-up?"
+                ],
+                rare: [
+                    "Hollywood punches? Cute.",
+                    "Nice movie muscles.",
+                    "I can't see YOU, but I can hit you.",
+                ],
+                lowHP: [
+                    "Not done yet…",
+                    "You’ll need more than that.",
+                    "Still standin’, Player 2!"
+                ]
+            },
+            ROCK: {
+                common: [
+                    "Stay down, jabroni!",
+                    "That’s cute.",
+                    "Come on, entertain me.",
+                    "You're slow, kid.",
+                    "Try again, invisible man.",
+                    "You call that fighting?",
+                    "I'm not even sweating."
+                ],
+                rare: [
+                    "Your album still sucks.",
+                    "I lift more fans than you lift weights.",
+                    "You're built like a meme.",
+                ],
+                lowHP: [
+                    "Not today…",
+                    "I've been hit harder by stunt props.",
+                    "You’re trying—kinda.",
+                    "Alright… now I’m awake."
+                ]
+            },
+            BOTH: {
+                common: [
+                    "Nice try!",
+                    "Missed!",
+                    "Almost!",
+                    "Do it again, I blinked.",
+                    "Hit me, I dare you.",
+                    "Keep talking, I'm bored.",
+                    "Come closer!",
+                    "That the best you got?",
+                    "Swing! Swing!",
+                    "Try hitting, not dancing!",
+                    "Good hit… do it again.",
+                    "You're wide open!"
+                ]
+            }
+        };
+
+        // --- TAUNT GLOBALS ---
+        let tauntLockUntil = 0; // Global lock to prevent simultaneous taunts
+
+        // --- GAME STATE ---
+        let isPaused = true; // Game starts paused
+
+        // --- TAUNT HELPER FUNCTIONS ---
+
+        function pickRandomNoRepeat(array, lastText) {
+            if (!array || array.length === 0) return "";
+            if (array.length === 1) return array[0]; 
+            
+            let attempts = 0;
+            let chosen = "";
+            do {
+                const i = Math.floor(Math.random() * array.length);
+                chosen = array[i];
+                attempts++;
+            } while (chosen === lastText && attempts < 5);
+            
+            return chosen;
+        }
+
+        function showTaunt(text, targetId) {
+            // FIX 2: GLOBAL LOCK CHECK
+            const now = performance.now();
+            if (now < tauntLockUntil) return;
+
+            const box = document.getElementById(targetId);
+            if (!box || !text) return;
+
+            box.textContent = text;
+            box.style.opacity = "1";
+
+            // Set global lock for duration + buffer
+            tauntLockUntil = now + 1700; // 1.5s visible + 0.2s buffer
+
+            // 1.5 seconds visible as requested
+            setTimeout(() => {
+                box.style.opacity = "0";
+            }, 1500); 
+        }
+
+        function updateTauntPositions() {
+            if (!camera || !renderer) return;
+            if (!players.p1 || !players.p1.mesh || !players.p2 || !players.p2.mesh) return;
+
+            const canvas = renderer.domElement;
+            const width = canvas.clientWidth;
+            const height = canvas.clientHeight;
+            const temp = new THREE.Vector3();
+
+            // Determine relative positions for "Outside" offset
+            // If P1.x < P2.x, P1 is Left (offset -0.25), P2 is Right (offset +0.25)
+            // If P1.x > P2.x, P1 is Right (offset +0.25), P2 is Left (offset -0.25)
+            const p1IsLeft = players.p1.mesh.position.x < players.p2.mesh.position.x;
+
+            // --- Update Cena (P1) ---
+            updateSingleBubble('taunt-cena', players.p1, p1IsLeft, width, height, temp);
+
+            // --- Update Rock (P2) ---
+            updateSingleBubble('taunt-rock', players.p2, !p1IsLeft, width, height, temp);
+        }
+
+        function updateSingleBubble(elementId, player, isLeftFighter, screenW, screenH, vec3Temp) {
+            const div = document.getElementById(elementId);
+            if (!div || !player.mesh) return;
+
+            // 1. ANCHOR & OFFSET
+            // Head is approx 1.75m. Desired +1.2m above head => ~2.95m total
+            const yOffset = 2.95; 
+            const xOffset = isLeftFighter ? -0.25 : 0.25; // Outward offset
+
+            vec3Temp.copy(player.mesh.position);
+            vec3Temp.y += yOffset;
+            vec3Temp.x += xOffset; // World space offset
+
+            // 2. PROJECT
+            vec3Temp.project(camera);
+
+            // 3. SCREEN COORDS
+            let x = (vec3Temp.x * 0.5 + 0.5) * screenW;
+            let y = (-vec3Temp.y * 0.5 + 0.5) * screenH;
+
+            // 4. PADDING (Pixel offset)
+            const padding = 12;
+            if (isLeftFighter) {
+                x -= padding;
+            } else {
+                x += padding;
+            }
+
+            // 5. CLAMP (Keep inside screen edges)
+            // Simple clamp of the anchor point:
+            x = Math.max(20, Math.min(x, screenW - 20));
+            y = Math.max(20, Math.min(y, screenH - 120)); // Keep above HUD
+
+            // 6. SMOOTHING (LERP)
+            if (!player.tauntScreenPos) {
+                player.tauntScreenPos = new THREE.Vector2(x, y);
+            }
+            player.tauntScreenPos.lerp(new THREE.Vector2(x, y), 0.15); // Smooth factor
+
+            // 7. APPLY STYLE & TRANSFORM
+            div.style.left = `${player.tauntScreenPos.x}px`;
+            div.style.top = `${player.tauntScreenPos.y}px`;
+            
+            // Anchor logic
+            if (isLeftFighter) {
+                // Fighter is on left, Bubble extends to LEFT (away from center)
+                // Anchor is Bottom-Right of bubble
+                div.style.transform = "translate(-100%, -100%)";
+                div.style.textAlign = "right"; 
+            } else {
+                // Fighter is on right, Bubble extends to RIGHT (away from center)
+                // Anchor is Bottom-Left of bubble
+                div.style.transform = "translate(0%, -100%)";
+                div.style.textAlign = "left";
+            }
+        }
+
+        // --- GAME VARIABLES ---
+        let scene, camera, renderer, clock;
+        let ringFloorY = 0; 
+        let players = { p1: null, p2: null }; 
+        const keys = { w: false, a: false, s: false, d: false };
+
+        let matchState = {
+            active: true,
+            timeRemaining: 300, // 5 Minutes
+            timerInterval: null
+        };
+
+        // --- CAMERA SHAKE STATE ---
+        let shakeTime = 0;
+        const shakeDuration = 0.2; // 200ms
+        const shakeIntensity = 0.5;
+
+        // --- TRIGGER CAMERA SHAKE ---
+        function triggerHardPunchCameraShake() {
+            shakeTime = shakeDuration;
+        }
+
+        // --- Visual FX Helper ---
+        function spawnDamageNumber(position, amount, type) {
+            const container = document.getElementById('damage-container');
+            if (!container) return;
+
+            const vector = position.clone();
+            vector.y += 2.0; 
+            vector.project(camera);
+
+            const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-(vector.y * 0.5) + 0.5) * window.innerHeight;
+
+            const div = document.createElement('div');
+            div.className = 'damage-number';
+            div.textContent = Math.floor(amount);
+            div.style.left = `${x}px`;
+            div.style.top = `${y}px`;
+
+            // Smaller numbers
+            if (type === 'hard') {
+                div.style.color = '#ff3333';
+                div.style.fontSize = '32px'; 
+            } else {
+                div.style.color = '#ffcc00';
+                div.style.fontSize = '20px'; 
+            }
+
+            container.appendChild(div);
+
+            // Clean up
+            setTimeout(() => {
+                div.remove();
+            }, 800);
+        }
+
+        // --- VISUAL FX: FLASH ---
+        function triggerPlayerHardPunchFlash() {
+            const flash = document.getElementById('hard-hit-flash');
+            if (flash) {
+                flash.style.opacity = '0.6';
+                setTimeout(() => {
+                    flash.style.opacity = '0';
+                }, 150);
+            }
+        }
+
+        // --- PAUSE MENU LOGIC ---
+        function togglePause() {
+            isPaused = !isPaused;
+            const menu = document.getElementById('start-menu');
+            const title = document.getElementById('menu-title-text');
+            const playBtn = document.getElementById('btn-play');
+            
+            if (isPaused) {
+                menu.style.display = 'flex';
+                title.textContent = "PAUSED";
+                playBtn.textContent = "RESUME";
+            } else {
+                menu.style.display = 'none';
+            }
+        }
+
+        document.getElementById('btn-play').addEventListener('click', () => {
+            if (isPaused) togglePause();
+        });
+
+        document.getElementById('btn-controls').addEventListener('click', () => {
+            const panel = document.getElementById('menu-controls-detail');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            restartMatch();
+            // If it was paused, unpause to start the new match
+            if (isPaused) togglePause();
+        });
+
+        // --- Input Handling ---
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            
+            // ESC Toggle
+            if (k === 'escape') {
+                togglePause();
+                return;
+            }
+
+            // Input Gate
+            if (isPaused) return;
+
+            if (k === 'r') restartMatch();
+            
+            if (!matchState.active) return;
+
+            if (keys.hasOwnProperty(k)) keys[k] = true;
+
+            if (players.p1 && !players.p1.isDead && players.p1.stunTimer <= 0) {
+                if (k === 'j') players.p1.punch('left');
+                if (k === 'k') players.p1.punch('right');
+                if (k === 'l') players.p1.punch('hard');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            if (keys.hasOwnProperty(key)) keys[key] = false;
+        });
+
+        // --- Wrestler Class ---
+        class Wrestler {
+            constructor(mesh, gltf, name, role) {
+                this.mesh = mesh;
+                this.name = name;
+                this.role = role; 
+                this.mixer = new THREE.AnimationMixer(mesh);
+                this.animations = {};
+                this.state = 'IDLE'; 
+                this.action = null; 
+                
+                // AI Props
+                this.aiState = 'idle';
+                this.aiTimer = 0;
+                this.aiCircleDir = 1;
+
+                // Stats
+                this.maxHealth = 180;
+                this.health = 180;
+                this.maxStamina = CONFIG.stamina.max;
+                this.stamina = CONFIG.stamina.max;
+                this.isDead = false;
+                
+                // Combat Flags
+                this.attackCooldown = 0;
+                this.stunTimer = 0;
+                this.hasRegisteredHit = false; 
+                this.currentAttackType = null;
+                this.isMoving = false;
+                
+                // Taunt System
+                this.lastTauntText = "";
+                this.tauntCooldown = 0;
+                this.idleTimer = 0;
+                this.nextIdleThreshold = 6 + Math.random() * 6; // 6-12s
+                
+                // Visual smoothing
+                this.tauntScreenPos = null; // Vector2
+
+                // Load Animations
+                gltf.animations.forEach(clip => {
+                    const n = clip.name.toLowerCase();
+                    if (n.includes('idle')) this.animations.idle = clip;
+                    else if (n.includes('left') && n.includes('punch')) this.animations.left = clip;
+                    else if (n.includes('right') && n.includes('punch')) this.animations.right = clip;
+                    else if (n.includes('hard') && n.includes('punch')) this.animations.hard = clip;
+                });
+
+                this.mixer.addEventListener('finished', () => this.returnToIdle());
+                this.playAnim('idle');
+            }
+
+            update(delta, opponent) {
+                if (this.isDead) return;
+
+                this.mixer.update(delta);
+                
+                if (this.attackCooldown > 0) this.attackCooldown -= delta;
+                if (this.stunTimer > 0) this.stunTimer -= delta;
+                if (this.tauntCooldown > 0) this.tauntCooldown -= delta; 
+                
+                // Idle Taunt Check
+                if (this.state === 'IDLE') {
+                    this.idleTimer += delta;
+                    if (this.idleTimer > this.nextIdleThreshold) {
+                        this.checkIdleTaunt();
+                        this.idleTimer = 0;
+                        this.nextIdleThreshold = 6 + Math.random() * 6;
+                    }
+                } else {
+                    this.idleTimer = 0;
+                }
+                
+                this.updateStamina(delta);
+                this.handleFacing(opponent);
+                
+                if (this.role === 'p2' && matchState.active && this.stunTimer <= 0) {
+                    this.updateAI(delta, opponent);
+                }
+                
+                if (this.role === 'p1' && matchState.active && this.state !== 'ATTACK' && this.stunTimer <= 0 && opponent) {
+                    this.handleMovement(delta, opponent);
+                }
+                
+                if (opponent) this.checkSeparation(opponent);
+                
+                // Check hits continuously during attack
+                if (this.state === 'ATTACK' && !this.hasRegisteredHit && opponent) {
+                    this.checkHitFrame(opponent);
+                }
+
+                this.lockToFloor();
+            }
+
+            // --- TAUNT LOGIC ---
+            checkIdleTaunt() {
+                if (this.tauntCooldown > 0) return;
+                
+                const charKey = (this.role === 'p1') ? 'CENA' : 'ROCK';
+                const pool = [...TAUNTS[charKey].common, ...TAUNTS.BOTH.common];
+                this.triggerTaunt(pool);
+            }
+
+            // 1. VICTIM REACTION (Receive Damage)
+            triggerReceiveDamageTaunt(type) {
+                 if (this.tauntCooldown > 0) return;
+                 const isHard = (type === 'hard');
+                 // Victim chances: Light 12%, Hard 30%
+                 const chance = isHard ? 0.30 : 0.12; 
+                 
+                 if (Math.random() < chance) {
+                     this.selectAndTriggerTaunt();
+                 }
+            }
+
+            // 2. ATTACKER GLOAT (Deal Damage)
+            triggerDealDamageTaunt(type) {
+                 if (this.tauntCooldown > 0) return;
+                 const isHard = (type === 'hard');
+                 // Attacker chances: Light 18%, Hard 45%
+                 const chance = isHard ? 0.45 : 0.18;
+                 
+                 if (Math.random() < chance) {
+                     this.selectAndTriggerTaunt();
+                 }
+            }
+
+            selectAndTriggerTaunt() {
+                const hpPercent = this.health / this.maxHealth;
+                const charKey = (this.role === 'p1') ? 'CENA' : 'ROCK';
+                let pool = [];
+
+                if (hpPercent < 0.3) {
+                    // Force LowHP pool
+                    pool = TAUNTS[charKey].lowHP;
+                } else {
+                    // Normal HP: Mix Common + Rare
+                    pool = [...TAUNTS[charKey].common, ...TAUNTS[charKey].rare];
+                }
+
+                this.triggerTaunt(pool);
+            }
+
+            triggerTaunt(pool) {
+                // If global lock is active, cannot trigger
+                if (performance.now() < tauntLockUntil) return;
+
+                const text = pickRandomNoRepeat(pool, this.lastTauntText);
+                if (!text) return;
+
+                this.lastTauntText = text;
+                this.tauntCooldown = 2.2; // 2.2 Second Fighter Cooldown
+                
+                const boxId = (this.role === 'p1') ? 'taunt-cena' : 'taunt-rock';
+                showTaunt(text, boxId);
+            }
+
+            // --- STAMINA SYSTEM ---
+            updateStamina(delta) {
+                if (this.state !== 'ATTACK' && this.stunTimer <= 0) {
+                    let regenRate = this.isMoving ? CONFIG.stamina.regenMoving : CONFIG.stamina.regenIdle;
+                    this.stamina += regenRate * delta;
+                    if (this.stamina > this.maxStamina) this.stamina = this.maxStamina;
+                }
+            }
+
+            getStaminaFraction() {
+                return THREE.MathUtils.clamp(this.stamina / this.maxStamina, 0, 1);
+            }
+
+            // --- MOVEMENT & PHYSICS ---
+            lockToFloor() {
+                this.mesh.updateMatrixWorld(true);
+                const box = new THREE.Box3().setFromObject(this.mesh);
+                const minY = box.min.y;
+                const targetY = ringFloorY + 0.01;
+                this.mesh.position.y += (targetY - minY);
+            }
+
+            handleFacing(opponent) {
+                if (opponent) {
+                    const targetPos = new THREE.Vector3(opponent.mesh.position.x, this.mesh.position.y, opponent.mesh.position.z);
+                    this.mesh.lookAt(targetPos);
+                }
+            }
+
+            checkSeparation(opponent) {
+                const p1 = this.mesh.position;
+                const p2 = opponent.mesh.position;
+                const dist = p1.distanceTo(p2);
+
+                if (dist < CONFIG.minSeparation && dist > 0.001) {
+                    const pushVec = new THREE.Vector3().subVectors(p1, p2).normalize();
+                    const shift = (CONFIG.minSeparation - dist) * 0.5;
+                    this.clampAndSet(p1.x + pushVec.x * shift, p1.z + pushVec.z * shift);
+                    opponent.clampAndSet(p2.x - pushVec.x * shift, p2.z - pushVec.z * shift);
+                }
+            }
+
+            clampAndSet(x, z) {
+                x = THREE.MathUtils.clamp(x, RING_WALLS.minX, RING_WALLS.maxX);
+                z = THREE.MathUtils.clamp(z, RING_WALLS.minZ, RING_WALLS.maxZ);
+                this.mesh.position.x = x;
+                this.mesh.position.z = z;
+            }
+
+            // --- AI LOGIC ---
+            updateAI(delta, opponent) {
+                if (this.state === 'ATTACK' || this.attackCooldown > 0) return;
+
+                this.aiTimer -= delta;
+                const dist = this.mesh.position.distanceTo(opponent.mesh.position);
+                const stam = this.getStaminaFraction();
+                const HIGH_STAMINA_THRESHOLD = 0.6;
+
+                if (this.aiTimer <= 0) {
+                    if (stam > HIGH_STAMINA_THRESHOLD) {
+                        this.aiTimer = Math.random() * 0.3 + 0.2; 
+                    } else {
+                        this.aiTimer = Math.random() * 0.7 + 0.5;
+                    }
+
+                    const r = Math.random();
+
+                    if (stam > HIGH_STAMINA_THRESHOLD) {
+                        if (dist > 3.0) {
+                            this.aiState = 'approach';
+                        } else {
+                            if (r < 0.7) this.aiState = 'attack';
+                            else if (r < 0.9) this.aiState = 'circle';
+                            else this.aiState = 'idle';
+                        }
+                    } 
+                    else if (stam > 0.3) {
+                        if (dist > 2.5) {
+                            this.aiState = 'approach';
+                        } else {
+                            if (r < 0.35) this.aiState = 'attack';
+                            else if (r < 0.7) this.aiState = 'circle';
+                            else this.aiState = 'idle';
+                        }
+                    } 
+                    else {
+                        if (dist < 1.8) {
+                            this.aiState = 'retreat';
+                        } else {
+                            if (r < 0.7) this.aiState = 'retreat';
+                            else this.aiState = 'circle';
+                        }
+                    }
+                }
+
+                const dirToOp = new THREE.Vector3().subVectors(opponent.mesh.position, this.mesh.position);
+                dirToOp.y = 0;
+                dirToOp.normalize();
+
+                const speedScale = THREE.MathUtils.lerp(CONFIG.scaling.moveMin, 1.0, stam);
+                const aiSpeed = CONFIG.aiMoveSpeed * speedScale * delta;
+
+                this.isMoving = false;
+
+                if (this.aiState === 'approach') {
+                    if (dist > 1.4) {
+                        this.mesh.position.x += dirToOp.x * aiSpeed;
+                        this.mesh.position.z += dirToOp.z * aiSpeed;
+                        this.isMoving = true;
+                    } else {
+                        if (stam > HIGH_STAMINA_THRESHOLD) this.aiState = 'attack';
+                        else this.aiState = 'idle';
+                    }
+                }
+                else if (this.aiState === 'retreat') {
+                    this.mesh.position.x -= dirToOp.x * aiSpeed * 0.8;
+                    this.mesh.position.z -= dirToOp.z * aiSpeed * 0.8;
+                    this.isMoving = true;
+                }
+                else if (this.aiState === 'circle') {
+                    const side = new THREE.Vector3(-dirToOp.z, 0, dirToOp.x); 
+                    if (this.aiCircleDir < 0) side.negate();
+                    this.mesh.position.x += side.x * aiSpeed * 0.7;
+                    this.mesh.position.z += side.z * aiSpeed * 0.7;
+                    this.isMoving = true;
+                }
+                else if (this.aiState === 'attack') {
+                    if (dist <= 1.6) {
+                        this.chooseRockAttackBasedOnStamina();
+                        this.attackCooldown = Math.random() * 0.4 + 0.4; 
+                        this.aiState = 'idle';
+                    } else {
+                        this.mesh.position.x += dirToOp.x * aiSpeed;
+                        this.mesh.position.z += dirToOp.z * aiSpeed;
+                        this.isMoving = true;
+                    }
+                }
+
+                this.clampAndSet(this.mesh.position.x, this.mesh.position.z);
+            }
+
+            chooseRockAttackBasedOnStamina() {
+                const frac = this.getStaminaFraction();
+                const canHard = this.stamina >= CONFIG.stamina.costHard;
+                const HIGH_STAMINA = 0.6;
+
+                if (frac > HIGH_STAMINA && canHard) {
+                    if (Math.random() < 0.5) {
+                        this.punch('hard');
+                        return;
+                    }
+                }
+                if (Math.random() < 0.5) {
+                    this.punch('left');
+                } else {
+                    this.punch('right');
+                }
+            }
+
+            // --- PLAYER MOVEMENT ---
+            handleMovement(delta, opponent) {
+                const moveVec = new THREE.Vector3();
+                const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.mesh.quaternion);
+                const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.mesh.quaternion);
+                
+                if (keys.w) {
+                    if (this.mesh.position.distanceTo(opponent.mesh.position) > CONFIG.minSeparation) moveVec.add(forward);
+                }
+                if (keys.s) moveVec.sub(forward);
+                if (keys.a) moveVec.sub(right);
+                if (keys.d) moveVec.add(right);
+
+                if (moveVec.lengthSq() > 0) {
+                    this.isMoving = true;
+                    const stamFrac = this.getStaminaFraction();
+                    const speedScale = THREE.MathUtils.lerp(CONFIG.scaling.moveMin, 1.0, stamFrac);
+                    moveVec.normalize().multiplyScalar(CONFIG.moveSpeed * speedScale * delta);
+                    this.clampAndSet(this.mesh.position.x + moveVec.x, this.mesh.position.z + moveVec.z);
+                } else {
+                    this.isMoving = false;
+                }
+            }
+
+            // --- COMBAT ---
+            punch(type) {
+                if (this.state === 'ATTACK' || this.attackCooldown > 0 || this.stunTimer > 0) return;
+                
+                const clip = this.animations[type];
+                if (!clip) return;
+
+                const cost = type === 'hard' ? CONFIG.stamina.costHard : CONFIG.stamina.costLight;
+                if (this.stamina < cost) return;
+
+                this.stamina -= cost;
+                this.state = 'ATTACK';
+                this.currentAttackType = type;
+                this.hasRegisteredHit = false; 
+                this.attackCooldown = type === 'hard' ? CONFIG.cooldowns.hard : CONFIG.cooldowns.light;
+
+                const action = this.mixer.clipAction(clip);
+                action.reset();
+                action.setLoop(THREE.LoopOnce);
+                action.clampWhenFinished = true;
+                
+                const stamFrac = this.getStaminaFraction();
+                const speedFactor = THREE.MathUtils.lerp(CONFIG.scaling.speedMin, 1.0, stamFrac);
+                const baseSpeed = type === 'hard' ? CONFIG.animSpeed.hard : CONFIG.animSpeed.light;
+                
+                action.timeScale = baseSpeed * speedFactor;
+
+                if (this.action) this.action.crossFadeTo(action, 0.05, false);
+                action.play();
+                this.action = action;
+            }
+
+            // --- UNIFIED HIT LOGIC ---
+            checkHitFrame(opponent) {
+                if (!this.action || this.hasRegisteredHit) return;
+
+                const clip = this.action.getClip();
+                if (!clip || clip.duration <= 0) return;
+
+                const normTime = this.action.time / clip.duration;
+
+                // Determine Attack Type Key
+                let typeKey = 'left';
+                if (this.currentAttackType === 'hard') typeKey = 'hard';
+                else if (this.currentAttackType === 'right') typeKey = 'right';
+
+                const window = CONFIG.hitWindows[typeKey];
+
+                // 1. Time Window Check
+                if (normTime < window.start || normTime > window.end) return;
+
+                // 2. Distance Check (XZ Plane)
+                const dx = opponent.mesh.position.x - this.mesh.position.x;
+                const dz = opponent.mesh.position.z - this.mesh.position.z;
+                const dist = Math.sqrt(dx * dx + dz * dz);
+
+                const maxRange = (typeKey === 'hard') ? CONFIG.ranges.hard.max : CONFIG.ranges.light.max;
+                
+                // NO MINIMUM RANGE CHECK - Allows close combat
+                if (dist > maxRange) return;
+
+                // 3. Angle Check (Facing)
+                const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.mesh.quaternion);
+                const toOp = new THREE.Vector3(dx, 0, dz).normalize();
+                const angle = forward.angleTo(toOp); // radians
+                
+                const maxAngle = (typeKey === 'hard') ? CONFIG.hitAngles.hard : CONFIG.hitAngles.light;
+
+                if (angle > maxAngle) return;
+
+                // Valid Hit
+                this.hasRegisteredHit = true;
+                this.applyHit(opponent);
+            }
+
+            applyHit(opponent) {
+                const type = this.currentAttackType;
+                
+                // --- NEW DAMAGE LOGIC ---
+                const baseDamage = type === 'hard' ? CONFIG.damage.hard : CONFIG.damage.light;
+                const stamFrac = this.getStaminaFraction();
+                
+                // Formula: 0.6 + 0.4 * staminaRatio
+                const damageFactor = 0.6 + 0.4 * stamFrac;
+                const finalDamage = baseDamage * damageFactor;
+
+                const knock = type === 'hard' ? CONFIG.knockback.hard : CONFIG.knockback.light;
+                const stun = type === 'hard' ? CONFIG.stun.hard : CONFIG.stun.light;
+                
+                // --- VISUAL FX CALL ---
+                spawnDamageNumber(opponent.mesh.position, finalDamage, type);
+                // -----------------------
+
+                opponent.takeDamage(finalDamage);
+                opponent.applyKnockback(this.mesh.position, knock);
+                opponent.applyStun(stun);
+
+                // --- TRIGGER FLASH FOR PLAYER HARD HIT ---
+                if (opponent.role === 'p1' && type === 'hard') {
+                    triggerPlayerHardPunchFlash();
+                }
+
+                // --- TRIGGER CAMERA SHAKE FOR HARD PUNCH ---
+                if (type === 'hard') {
+                    triggerHardPunchCameraShake();
+                }
+
+                // --- TAUNT TRIGGERS ---
+                if (matchState.active) {
+                    // 1. Victim Reaction (Receive Damage)
+                    if (!opponent.isDead) {
+                         opponent.triggerReceiveDamageTaunt(type);
+                    }
+                    // 2. Attacker Gloat (Deal Damage)
+                    if (!this.isDead) {
+                         this.triggerDealDamageTaunt(type);
+                    }
+                }
+            }
+
+            applyKnockback(sourcePos, force) {
+                const pushDir = new THREE.Vector3().subVectors(this.mesh.position, sourcePos).normalize();
+                let newX = this.mesh.position.x + pushDir.x * force;
+                let newZ = this.mesh.position.z + pushDir.z * force;
+                this.clampAndSet(newX, newZ);
+            }
+
+            applyStun(duration) {
+                this.stunTimer = duration;
+                if (this.state === 'ATTACK') this.state = 'STUNNED';
+            }
+
+            takeDamage(amount) {
+                if (this.isDead || !matchState.active) return;
+                this.health = Math.max(0, this.health - amount);
+                updateHUD();
+                if (this.health <= 0) this.die();
+            }
+
+            die() {
+                this.isDead = true;
+                this.mixer.timeScale = 0.5; 
+                endMatch(this.role === 'p1' ? 'PLAYER 2' : 'PLAYER 1');
+            }
+
+            playAnim(name) {
+                const clip = this.animations[name];
+                if (!clip) return;
+                const action = this.mixer.clipAction(clip);
+                action.reset();
+                if (this.action) this.action.crossFadeTo(action, 0.2, true);
+                action.play();
+                this.action = action;
+            }
+
+            returnToIdle() {
+                if (this.isDead) return;
+                this.state = 'IDLE';
+                this.playAnim('idle');
+            }
+        }
+
+        // --- Core Functions ---
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050505);
+            scene.fog = new THREE.Fog(0x050505, 15, 50);
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            document.body.appendChild(renderer.domElement);
+
+            setupLighting();
+
+            const loader = new GLTFLoader();
+            clock = new THREE.Clock();
+
+            loadArena(loader);
+
+            window.addEventListener('resize', onWindowResize);
+            startMatchTimer();
+            animate();
+        }
+
+        function setupLighting() {
+            const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambient);
+            const spot1 = new THREE.SpotLight(0xffffff, 2000);
+            spot1.position.set(10, 20, 10);
+            spot1.castShadow = true;
+            scene.add(spot1);
+            const spot2 = new THREE.SpotLight(0xffffff, 1500);
+            spot2.position.set(-10, 20, 15);
+            spot2.castShadow = true;
+            scene.add(spot2);
+            const rim = new THREE.DirectionalLight(0x4444ff, 2);
+            rim.position.set(0, 5, -10);
+            scene.add(rim);
+        }
+
+        function loadArena(loader) {
+            loader.load(ASSETS.ring, (gltf) => {
+                const model = gltf.scene;
+                model.scale.set(1, 1, 1);
+                model.position.set(0, 0, 0);
+
+                model.traverse(obj => {
+                    if (obj.isMesh) {
+                        obj.castShadow = true;
+                        obj.receiveShadow = true;
+                        if (obj.material) {
+                            obj.material.depthWrite = true;
+                            obj.material.depthTest = true;
+                            obj.material.transparent = false;
+                        }
+                    }
+                });
+
+                const ropeBox = new THREE.Box3();
+                let ropesFound = false;
+                let floorMesh = null;
+                let maxArea = 0;
+
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        const n = child.name.toLowerCase();
+                        if (n.includes('rope')) {
+                            child.updateMatrixWorld(true);
+                            ropeBox.expandByObject(child);
+                            ropesFound = true;
+                            child.renderOrder = 2;
+                        }
+                        const box = new THREE.Box3().setFromObject(child);
+                        const size = box.getSize(new THREE.Vector3());
+                        if (size.x * size.z > maxArea && size.y < 2) {
+                            maxArea = size.x * size.z;
+                            floorMesh = child;
+                        }
+                        if (n.includes('floor') || n.includes('mat')) child.renderOrder = 1;
+                    }
+                });
+
+                if (floorMesh) {
+                    ringFloorY = new THREE.Box3().setFromObject(floorMesh).max.y;
+                } else {
+                    ringFloorY = 0.9;
+                }
+
+                if (ropesFound) {
+                    const padding = 0.4;
+                    RING_WALLS.minX = ropeBox.min.x + padding;
+                    RING_WALLS.maxX = ropeBox.max.x - padding;
+                    RING_WALLS.minZ = ropeBox.min.z + padding;
+                    RING_WALLS.maxZ = ropeBox.max.z - padding;
+                }
+
+                scene.add(model);
+                loadFighter(loader, 'Player 1', ASSETS.cena, -2.5, 0, 'p1');
+                loadFighter(loader, 'Player 2', ASSETS.rock, 2.5, 0, 'p2');
+            });
+        }
+
+        function loadFighter(loader, name, url, startX, startZ, role) {
+            loader.load(url, (gltf) => {
+                const model = gltf.scene;
+                model.scale.set(CONFIG.scale, CONFIG.scale, CONFIG.scale);
+                
+                // Initial placement
+                const box = new THREE.Box3().setFromObject(model);
+                const minY = box.min.y;
+                const yOffset = (ringFloorY + 0.01) - minY;
+                model.position.set(startX, yOffset, startZ);
+                
+                model.traverse(c => { if(c.isMesh) { c.castShadow = true; c.receiveShadow = true; }});
+                scene.add(model);
+
+                players[role] = new Wrestler(model, gltf, name, role);
+
+                if (players.p1 && players.p2) {
+                    document.getElementById('loading').style.display = 'none';
+                    updateHUD(); 
+                }
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function updateStaminaVisuals(barElement, current, max) {
+            const ratio = current / max;
+            const pct = ratio * 100;
+            
+            barElement.style.width = `${pct}%`;
+            
+            // Remove pulse by default
+            barElement.classList.remove('stamina-low-pulse');
+            
+            // Color Logic
+            if (ratio >= 0.7) {
+                barElement.style.backgroundColor = '#00C8FF'; // Cyan
+                barElement.style.boxShadow = '0 0 5px #00C8FF';
+            } else if (ratio >= 0.3) {
+                barElement.style.backgroundColor = '#FFC800'; // Yellow
+                barElement.style.boxShadow = '0 0 5px #FFC800';
+            } else {
+                barElement.style.backgroundColor = '#FF5A2A'; // Red/Orange
+                barElement.style.boxShadow = '0 0 10px #FF5A2A';
+                barElement.classList.add('stamina-low-pulse'); // Add pulse
+            }
+        }
+
+        function updateHUD() {
+            const minutes = Math.floor(matchState.timeRemaining / 60);
+            const seconds = matchState.timeRemaining % 60;
+            document.getElementById('timer-display').textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            
+            if (players.p1) {
+                const p1Pct = (players.p1.health / players.p1.maxHealth) * 100;
+                document.getElementById('p1-health-bar').style.width = `${p1Pct}%`;
+                document.getElementById('p1-health-text').textContent = `${Math.ceil(players.p1.health)} / 180`;
+                
+                updateStaminaVisuals(document.getElementById('p1-stamina-bar'), players.p1.stamina, players.p1.maxStamina);
+                document.getElementById('p1-stamina-text').textContent = `${Math.ceil(players.p1.stamina)} / 100`;
+            }
+            if (players.p2) {
+                const p2Pct = (players.p2.health / players.p2.maxHealth) * 100;
+                document.getElementById('p2-health-bar').style.width = `${p2Pct}%`;
+                document.getElementById('p2-health-text').textContent = `${Math.ceil(players.p2.health)} / 180`;
+                
+                updateStaminaVisuals(document.getElementById('p2-stamina-bar'), players.p2.stamina, players.p2.maxStamina);
+                document.getElementById('p2-stamina-text').textContent = `${Math.ceil(players.p2.stamina)} / 100`;
+            }
+        }
+
+        function startMatchTimer() {
+            if (matchState.timerInterval) clearInterval(matchState.timerInterval);
+            matchState.timerInterval = setInterval(() => {
+                if (isPaused) return; // Don't decrease time if paused
+                if (!matchState.active) return;
+                matchState.timeRemaining--;
+                if (matchState.timeRemaining <= 0) {
+                    endMatch('DRAW');
+                }
+                updateHUD();
+            }, 1000);
+        }
+
+        function endMatch(winner) {
+            matchState.active = false;
+            clearInterval(matchState.timerInterval);
+            const koScreen = document.getElementById('ko-screen');
+            const winnerText = document.getElementById('winner-text');
+            if (winner === 'DRAW') winnerText.textContent = "TIME UP!";
+            else winnerText.textContent = `${winner} WINS!`;
+            koScreen.style.display = 'block';
+        }
+
+        function restartMatch() {
+            matchState.active = true;
+            matchState.timeRemaining = 300; 
+            document.getElementById('ko-screen').style.display = 'none';
+            [players.p1, players.p2].forEach(p => {
+                if (p) {
+                    p.health = p.maxHealth;
+                    p.stamina = p.maxStamina;
+                    p.isDead = false;
+                    p.stunTimer = 0;
+                    
+                    // Reset Taunt
+                    p.lastTauntText = "";
+                    p.tauntCooldown = 0;
+                    
+                    p.mixer.timeScale = 1.0;
+                    p.aiState = 'idle'; // Reset AI
+                    p.returnToIdle();
+                }
+            });
+            if (players.p1) { players.p1.mesh.position.x = -2.5; players.p1.mesh.position.z = 0; }
+            if (players.p2) { players.p2.mesh.position.x = 2.5; players.p2.mesh.position.z = 0; }
+            
+            // RESET LOCK
+            tauntLockUntil = 0;
+
+            startMatchTimer();
+            updateHUD();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            // Render scene always
+            renderer.render(scene, camera);
+
+            // Clock delta
+            const delta = clock.getDelta();
+
+            // If paused, skip game updates
+            if (isPaused) return;
+
+            // Otherwise update game
+            if (players.p1) players.p1.update(delta, players.p2);
+            if (players.p2) players.p2.update(delta, players.p1);
+            
+            if (players.p1 && players.p2) {
+                const p1Pos = players.p1.mesh.position;
+                const p2Pos = players.p2.mesh.position;
+                const midPoint = new THREE.Vector3().addVectors(p1Pos, p2Pos).multiplyScalar(0.5);
+                const targetPos = midPoint.clone().add(CONFIG.camOffset);
+                
+                // Update camera base position
+                camera.position.lerp(targetPos, 0.1);
+                camera.lookAt(midPoint);
+
+                // --- APPLY CAMERA SHAKE ---
+                if (shakeTime > 0) {
+                    shakeTime -= delta;
+                    const power = 0.8 * (shakeTime / 0.2); // Fade out based on remaining time
+                    
+                    camera.position.x += (Math.random() - 0.5) * power;
+                    camera.position.y += (Math.random() - 0.5) * power;
+                    camera.position.z += (Math.random() - 0.5) * power;
+                }
+            }
+            
+            // --- UPDATE FLOATING TAUNTS ---
+            updateTauntPositions();
+        }
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spider-Man: Venom's Hunt - Game Hub</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #03060f;
+            color: white;
+            font-family: 'Montserrat', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at 50% 50%, #0a1628 0%, #03060f 100%);
+        }
+
+        h1 {
+            font-size: 3rem;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+            text-align: center;
+        }
+
+        p {
+            color: #98a7d6;
+            margin-bottom: 3rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            width: 90%;
+            max-width: 1200px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            text-decoration: none;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            background: rgba(255, 255, 255, 0.08);
+            border-color: #00d4ff;
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.2);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: #00d4ff;
+        }
+
+        .card p {
+            font-size: 0.85rem;
+            margin-bottom: 2rem;
+            text-transform: none;
+            color: #ccc;
+        }
+
+        .btn {
+            background: #ff2f5f;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: inline-block;
+            transition: background 0.2s;
+        }
+
+        .card:hover .btn {
+            background: #00d4ff;
+            color: #03060f;
+        }
+
+        .footer {
+            margin-top: 4rem;
+            font-size: 0.7rem;
+            color: #666;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Spider-Man: Venom's Hunt</h1>
+    <p>Select your version to begin the battle</p>
+
+    <div class="cards">
+        <a href="index-v1.html" class="card">
+            <div>
+                <h2>Standard Version</h2>
+                <p>The original rooftop duel. Fast-paced and classic.</p>
+            </div>
+            <span class="btn">Play Now</span>
+        </a>
+
+        <a href="miles-morales-version.html" class="card">
+            <div>
+                <h2>Miles Morales Edition</h2>
+                <p>Winter night setting with snow particles and a high-tech Miles aesthetic.</p>
+            </div>
+            <span class="btn">Play Now</span>
+        </a>
+
+        <a href="venom-hunt-final.html" class="card">
+            <div>
+                <h2>Venom's Hunt Final</h2>
+                <p>The ultimate experience. Cinematic intros, polished UI, and intense combat.</p>
+            </div>
+            <span class="btn">Play Now</span>
+        </a>
+    </div>
+
+    <div class="footer">POWERED BY THREE.JS // WEBGL</div>
+
+</body>
+
+</html>

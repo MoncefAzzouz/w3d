@@ -1,0 +1,3341 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spider-Man: Venom’s Hunt</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;600;700;800;900&family=Orbitron:wght@500;700;900&display=swap');
+
+        :root {
+            /* === MILES MORALES WINTER NIGHT PALETTE === */
+            --bg-deep: #020810;
+            --bg-mid: #0a1628;
+            --accent-hero: #00d4ff;
+            --accent-villain: #ff1a5c;
+            --accent-purple: #9b30ff;
+            --frost: rgba(180, 220, 255, 0.9);
+            --city-glow: rgba(255, 180, 100, 0.25);
+            --panel: rgba(8, 20, 40, 0.92);
+            --panel-glass: rgba(10, 25, 50, 0.75);
+            --text: #e8f4ff;
+            --muted: #6090cc;
+            --glow-hero: 0 0 30px rgba(0, 212, 255, 0.6), 0 0 80px rgba(0, 212, 255, 0.3);
+            --glow-villain: 0 0 40px rgba(255, 26, 92, 0.7), 0 0 100px rgba(255, 26, 92, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background:
+                /* City horizon glow */
+                radial-gradient(ellipse 150% 25% at 50% 95%, var(--city-glow), transparent 70%),
+                /* Cold atmosphere top */
+                radial-gradient(ellipse 120% 60% at 50% 0%, rgba(40, 80, 160, 0.12), transparent 60%),
+                /* Purple villain presence */
+                radial-gradient(ellipse 60% 50% at 80% 25%, rgba(155, 48, 255, 0.08), transparent 55%),
+                /* Hero cyan subtle */
+                radial-gradient(ellipse 50% 40% at 20% 30%, rgba(0, 200, 255, 0.06), transparent 50%),
+                /* Deep night */
+                linear-gradient(180deg, #0a1830 0%, #061020 35%, #040a18 65%, #020508 100%);
+            font-family: 'Montserrat', 'Segoe UI', 'Roboto', Helvetica, Arial, sans-serif;
+            user-select: none;
+            color: var(--text);
+        }
+
+        #game-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            /* Cinematic color grading */
+            filter: saturate(1.3) contrast(1.18) brightness(0.88);
+        }
+
+        /* === SNOW PARTICLE OVERLAY === */
+        #snow-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 50;
+            overflow: hidden;
+        }
+
+        .snowflake {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(200, 230, 255, 0.4) 60%, transparent 100%);
+            border-radius: 50%;
+            opacity: 0;
+            animation: snowfall linear infinite;
+        }
+
+        @keyframes snowfall {
+            0% {
+                opacity: 0;
+                transform: translateY(-20px) translateX(0) rotate(0deg);
+            }
+
+            10% {
+                opacity: 0.8;
+            }
+
+            90% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateY(100vh) translateX(50px) rotate(360deg);
+            }
+        }
+
+        /* === CINEMATIC VIGNETTE === */
+        #vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                /* Deep cinematic vignette */
+                radial-gradient(ellipse 120% 120% at 50% 50%,
+                    transparent 15%,
+                    rgba(5, 15, 35, 0.25) 40%,
+                    rgba(2, 8, 20, 0.65) 65%,
+                    rgba(0, 4, 12, 0.92) 85%,
+                    rgba(0, 0, 5, 0.98) 100%),
+                /* Top atmospheric haze */
+                linear-gradient(180deg, rgba(30, 60, 100, 0.15) 0%, transparent 25%),
+                /* Bottom depth */
+                linear-gradient(0deg, rgba(0, 10, 30, 0.5) 0%, transparent 20%),
+                /* Side shadows */
+                linear-gradient(90deg, rgba(0, 8, 25, 0.5) 0%, transparent 10%, transparent 90%, rgba(0, 8, 25, 0.5) 100%);
+            z-index: 60;
+        }
+
+        /* === DAMAGE OVERLAY === */
+        #damage-overlay {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 50% 50%,
+                    rgba(255, 20, 60, 0.15) 0%,
+                    rgba(255, 20, 60, 0.5) 35%,
+                    rgba(120, 0, 30, 0.8) 65%,
+                    rgba(0, 0, 0, 0.95) 100%);
+            opacity: 0;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            transition: opacity 0.05s ease-out;
+            z-index: 800;
+        }
+
+        #hit-flash {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at 50% 50%,
+                    rgba(255, 255, 255, 0.95) 0%,
+                    rgba(200, 235, 255, 0.5) 35%,
+                    transparent 60%);
+            opacity: 0;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            z-index: 850;
+            transition: opacity 0.06s ease-out;
+        }
+
+        /* === CINEMATIC BLACK SCREEN === */
+        #black-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #020810 0%, #000 50%, #030515 100%);
+            z-index: 9900;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        /* === INTRO CINEMATIC TEXT === */
+        #cinematic-layer {
+            position: fixed;
+            inset: 0;
+            background: transparent;
+            z-index: 9950;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #cinematic-text {
+            font-family: 'Bebas Neue', 'Montserrat', sans-serif;
+            font-size: 72px;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 20px;
+            font-weight: 400;
+            text-shadow:
+                0 0 60px rgba(0, 212, 255, 0.5),
+                0 0 120px rgba(0, 212, 255, 0.25),
+                0 0 40px rgba(255, 26, 92, 0.3),
+                0 8px 30px rgba(0, 0, 0, 1);
+            opacity: 0;
+            transform: scale(0.92) translateY(10px);
+            transition: opacity 0.8s ease-out, transform 3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* === GAME HINTS === */
+        #game-hints {
+            position: absolute;
+            top: 32%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            width: 100%;
+            pointer-events: none;
+            z-index: 880;
+        }
+
+        .hint-text {
+            display: block;
+            color: rgba(220, 240, 255, 0.85);
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            text-shadow: 0 2px 15px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 200, 255, 0.3);
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+            margin-bottom: 8px;
+        }
+
+        /* === LOADER SCREEN === */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 100% 50% at 50% 30%, rgba(0, 180, 255, 0.08), transparent 60%),
+                radial-gradient(ellipse 80% 40% at 70% 80%, rgba(255, 26, 92, 0.06), transparent 55%),
+                linear-gradient(180deg, #0a1830 0%, #061020 40%, #020508 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        #loader h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 42px;
+            letter-spacing: 12px;
+            color: #fff;
+            text-shadow: 0 0 40px rgba(0, 200, 255, 0.4);
+            margin: 0;
+        }
+
+        .bar-container {
+            width: 360px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            margin-top: 28px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 200, 255, 0.2);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-hero), #00a8ff 50%, var(--accent-villain));
+            box-shadow: 0 0 25px rgba(0, 200, 255, 0.6), 0 0 50px rgba(0, 200, 255, 0.3);
+            transition: width 0.12s ease;
+        }
+
+        #status {
+            color: var(--muted);
+            margin-top: 16px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        /* === OVERLAY SCREENS === */
+        .overlay-screen {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 100% 70% at 50% 40%, rgba(0, 150, 200, 0.06), transparent 60%),
+                radial-gradient(ellipse 80% 50% at 65% 75%, rgba(255, 26, 92, 0.05), transparent 55%),
+                radial-gradient(circle at 50% 50%, transparent 0%, rgba(0, 0, 0, 0.95) 100%),
+                linear-gradient(180deg, #0a1830 0%, #040810 50%, #000 100%);
+            backdrop-filter: blur(20px) saturate(1.2) brightness(0.85);
+            -webkit-backdrop-filter: blur(20px) saturate(1.2) brightness(0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .overlay-visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .menu-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 60px 80px;
+            background:
+                linear-gradient(160deg, rgba(8, 20, 45, 0.95), rgba(4, 10, 25, 0.9)),
+                radial-gradient(ellipse at 50% 0%, rgba(0, 200, 255, 0.08), transparent 60%);
+            border: 1px solid rgba(0, 200, 255, 0.15);
+            border-radius: 4px;
+            box-shadow:
+                0 50px 100px rgba(0, 0, 0, 0.8),
+                0 0 80px rgba(0, 200, 255, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            position: relative;
+            clip-path: polygon(3% 0, 97% 0, 100% 88%, 92% 100%, 0 100%, 0 6%);
+            overflow: hidden;
+        }
+AAAAAA
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(0, 200, 255, 0.04), transparent 40%, rgba(255, 26, 92, 0.04));
+            pointer-events: none;
+        }
+
+        .menu-content::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent 5%, var(--accent-villain) 25%, var(--accent-hero) 75%, transparent 95%);
+            box-shadow: 0 0 30px rgba(255, 26, 92, 0.5), 0 0 50px rgba(0, 200, 255, 0.4);
+        }
+
+        .menu-title {
+            font-family: 'Bebas Neue', 'Montserrat', sans-serif;
+            font-size: 56px;
+            font-weight: 400;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 10px;
+            margin-bottom: 8px;
+            text-shadow:
+                0 0 40px rgba(0, 200, 255, 0.4),
+                0 0 80px rgba(0, 200, 255, 0.2),
+                0 20px 50px rgba(0, 0, 0, 1);
+            text-align: center;
+        }
+
+        .menu-subtitle {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent-hero);
+            letter-spacing: 8px;
+            text-transform: uppercase;
+            margin-bottom: 45px;
+            opacity: 0.85;
+            text-shadow: 0 0 25px rgba(0, 200, 255, 0.5);
+        }
+
+        /* === DIFFICULTY SELECTOR === */
+        .difficulty-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 40px;
+            border: 1px solid rgba(0, 200, 255, 0.1);
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .diff-btn {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--muted);
+            padding: 14px 28px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            font-family: 'Montserrat', sans-serif;
+            border-radius: 2px;
+        }
+
+        .diff-btn:hover {
+            color: #fff;
+            border-color: rgba(0, 200, 255, 0.3);
+            background: rgba(0, 200, 255, 0.08);
+            box-shadow: 0 0 25px rgba(0, 200, 255, 0.15);
+        }
+
+        .diff-btn.selected {
+            background: linear-gradient(135deg, var(--accent-villain), var(--accent-hero));
+            color: #fff;
+            box-shadow:
+                0 10px 35px rgba(255, 26, 92, 0.35),
+                0 0 50px rgba(0, 200, 255, 0.25),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            border-color: transparent;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        /* === START BUTTON === */
+        .btn-main {
+            background: linear-gradient(135deg, rgba(0, 200, 255, 0.12), rgba(255, 255, 255, 0.06));
+            border: 1px solid rgba(0, 200, 255, 0.35);
+            color: #fff;
+            padding: 20px 75px;
+            font-size: 16px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 8px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            font-family: 'Montserrat', sans-serif;
+            position: relative;
+            overflow: hidden;
+            box-shadow:
+                0 25px 50px rgba(0, 0, 0, 0.6),
+                0 0 40px rgba(0, 200, 255, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            border-radius: 2px;
+        }
+
+        .btn-main:hover {
+            background: linear-gradient(135deg, var(--accent-hero), #00a8ff);
+            color: #000;
+            font-weight: 900;
+            border-color: var(--accent-hero);
+            box-shadow:
+                0 0 60px rgba(0, 200, 255, 0.7),
+                0 0 100px rgba(0, 200, 255, 0.4);
+            transform: translateY(-2px) scale(1.02);
+        }
+
+        .controls-hint {
+            margin-top: 35px;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            display: flex;
+            gap: 30px;
+        }
+
+        .hint-key {
+            color: var(--accent-hero);
+            font-weight: 900;
+            text-shadow: 0 0 15px rgba(0, 200, 255, 0.4);
+        }
+
+        /* === VICTORY/DEFEAT SCREENS === */
+        .result-title {
+            font-family: 'Bebas Neue', 'Montserrat', sans-serif;
+            font-size: 100px;
+            font-weight: 400;
+            letter-spacing: 15px;
+            text-transform: uppercase;
+            margin-bottom: 50px;
+            animation: resultGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes resultGlow {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.92;
+                transform: scale(1.02);
+            }
+        }
+
+        .victory-text {
+            color: var(--accent-hero);
+            text-shadow:
+                0 0 60px rgba(0, 212, 255, 0.9),
+                0 0 120px rgba(0, 212, 255, 0.5),
+                0 0 200px rgba(0, 212, 255, 0.3),
+                0 30px 80px rgba(0, 0, 0, 1);
+        }
+
+        .defeat-text {
+            color: var(--accent-villain);
+            text-shadow:
+                0 0 60px rgba(255, 26, 92, 0.9),
+                0 0 120px rgba(255, 26, 92, 0.5),
+                0 0 200px rgba(255, 26, 92, 0.3),
+                0 30px 80px rgba(0, 0, 0, 1);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 25px;
+        }
+
+        /* === UI LAYER === */
+        #ui-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+
+        /* === PLAYER HUD (Bottom-Left) - SLEEK HERO STYLING === */
+        #spidey-hud {
+            position: absolute;
+            bottom: 45px;
+            left: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+            background:
+                linear-gradient(135deg, rgba(0, 30, 60, 0.9), rgba(0, 15, 35, 0.85)),
+                radial-gradient(ellipse at 0% 50%, rgba(0, 200, 255, 0.1), transparent 60%);
+            border: 1px solid rgba(0, 200, 255, 0.25);
+            border-left: 3px solid rgba(0, 200, 255, 0.9);
+            border-radius: 3px;
+            padding: 16px 22px;
+            box-shadow:
+                0 20px 50px rgba(0, 0, 0, 0.7),
+                0 0 35px rgba(0, 200, 255, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .player-label {
+            font-family: 'Orbitron', 'Montserrat', sans-serif;
+            color: var(--accent-hero);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            text-shadow:
+                0 0 20px rgba(0, 200, 255, 0.6),
+                0 2px 8px rgba(0, 0, 0, 0.9);
+        }
+
+        .player-hp-frame {
+            position: relative;
+            padding: 4px;
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 2px;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+        }
+
+        .player-hp-bg {
+            width: 260px;
+            height: 16px;
+            background: linear-gradient(90deg, rgba(0, 40, 60, 0.7), rgba(0, 20, 40, 0.8));
+            position: relative;
+            overflow: hidden;
+            border-radius: 2px;
+        }
+
+        .player-hp-bg::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(90deg,
+                    transparent 0px, transparent 25px,
+                    rgba(0, 200, 255, 0.06) 26px, rgba(0, 200, 255, 0.06) 27px);
+        }
+
+        #player-hp-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg,
+                    var(--accent-hero) 0%,
+                    #00a8ff 40%,
+                    #0090dd 70%,
+                    var(--accent-hero) 100%);
+            transition: width 0.15s cubic-bezier(0.25, 1, 0.5, 1);
+            position: relative;
+            box-shadow:
+                0 0 20px rgba(0, 200, 255, 0.7),
+                0 0 40px rgba(0, 200, 255, 0.35),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3),
+                inset 0 2px 3px rgba(255, 255, 255, 0.3);
+        }
+
+        #player-hp-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 50%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent);
+        }
+
+        @keyframes pulse-danger {
+
+            0%,
+            100% {
+                box-shadow: 0 0 15px rgba(255, 26, 92, 0.4);
+                border-color: rgba(255, 26, 92, 0.5);
+            }
+
+            50% {
+                box-shadow: 0 0 35px rgba(255, 26, 92, 0.8), 0 0 60px rgba(255, 26, 92, 0.4);
+                border-color: rgba(255, 26, 92, 0.9);
+            }
+        }
+
+        #spidey-hud.low-hp .player-hp-frame {
+            animation: pulse-danger 0.8s infinite ease-in-out;
+            border: 1px solid rgba(255, 26, 92, 0.7);
+        }
+
+        #spidey-hud.low-hp #player-hp-fill {
+            background: linear-gradient(90deg, var(--accent-villain), #ff4070 50%, #ff1a5c);
+            box-shadow:
+                0 0 25px rgba(255, 26, 92, 0.8),
+                0 0 50px rgba(255, 26, 92, 0.4),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        /* === BOSS HUD (Top-Center) - THREATENING SYMBIOTE STYLING === */
+        #venom-hud {
+            position: absolute;
+            top: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: min(900px, 88vw);
+            opacity: 1;
+            transition: opacity 0.5s;
+            background:
+                linear-gradient(180deg, rgba(50, 10, 35, 0.92), rgba(25, 5, 20, 0.88)),
+                radial-gradient(ellipse at 50% 0%, rgba(255, 26, 92, 0.12), transparent 60%);
+            border: 1px solid rgba(255, 26, 92, 0.3);
+            border-top: 3px solid rgba(255, 26, 92, 0.85);
+            border-radius: 0 0 4px 4px;
+            padding: 14px 28px 18px;
+            box-shadow:
+                0 35px 70px rgba(0, 0, 0, 0.85),
+                0 0 50px rgba(255, 26, 92, 0.15),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        #venom-hud::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(180deg, rgba(255, 26, 92, 0.04), transparent 35%),
+                repeating-linear-gradient(90deg, transparent 0px, transparent 44px, rgba(255, 26, 92, 0.025) 45px);
+            pointer-events: none;
+        }
+
+        .boss-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .boss-name {
+            font-family: 'Bebas Neue', 'Montserrat', sans-serif;
+            color: #fff;
+            font-size: 38px;
+            font-weight: 400;
+            letter-spacing: 14px;
+            text-transform: uppercase;
+            line-height: 1;
+            text-shadow:
+                0 0 30px rgba(255, 26, 92, 0.7),
+                0 0 60px rgba(255, 26, 92, 0.35),
+                0 8px 30px rgba(0, 0, 0, 1);
+        }
+
+        .boss-subtitle {
+            font-family: 'Orbitron', 'Montserrat', sans-serif;
+            color: rgba(255, 120, 160, 0.9);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 7px;
+            text-transform: uppercase;
+            margin-top: 5px;
+            text-shadow: 0 0 15px rgba(255, 26, 92, 0.4);
+        }
+
+        .boss-hp-frame {
+            width: 100%;
+            padding: 5px 8px;
+            background:
+                linear-gradient(90deg, rgba(255, 26, 92, 0.12), rgba(0, 0, 0, 0.35), rgba(255, 26, 92, 0.12));
+            border-radius: 0;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        .boss-hp-bg {
+            width: 100%;
+            height: 24px;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.7), rgba(30, 5, 15, 0.8));
+            position: relative;
+            overflow: hidden;
+            border-radius: 2px;
+            border: 1px solid rgba(255, 26, 92, 0.2);
+            box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.7);
+        }
+
+        .boss-hp-bg::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(90deg,
+                    transparent 0px, transparent 28px,
+                    rgba(255, 26, 92, 0.06) 29px);
+            pointer-events: none;
+        }
+
+        #boss-hp-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg,
+                    var(--accent-villain) 0%,
+                    #cc1045 30%,
+                    #99082d 60%,
+                    #660015 100%);
+            transition: width 0.2s ease-out;
+            position: relative;
+            box-shadow:
+                0 0 30px rgba(255, 26, 92, 0.8),
+                0 0 60px rgba(255, 26, 92, 0.4),
+                inset 0 -5px 10px rgba(0, 0, 0, 0.4),
+                inset 0 3px 5px rgba(255, 180, 200, 0.3);
+        }
+
+        #boss-hp-fill::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 45%;
+            background: linear-gradient(180deg, rgba(255, 200, 220, 0.35), transparent);
+        }
+
+        @keyframes bossSheen {
+            0% {
+                left: -40%;
+                opacity: 0;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                left: 140%;
+                opacity: 0;
+            }
+        }
+
+        #boss-hp-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -40%;
+            width: 35%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+            transform: skewX(-25deg);
+            animation: bossSheen 2.5s infinite ease-in-out;
+        }
+
+        /* === DIALOGUE SYSTEM === */
+        #dialogue-box {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+            pointer-events: none;
+            width: 55%;
+            max-width: 750px;
+            background:
+                linear-gradient(135deg, rgba(8, 20, 40, 0.94), rgba(4, 12, 28, 0.9)),
+                radial-gradient(ellipse at 50% 100%, rgba(0, 200, 255, 0.06), transparent 55%);
+            border-radius: 3px;
+            padding: 18px 28px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 2px solid rgba(0, 200, 255, 0.4);
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        #dialogue-speaker {
+            font-family: 'Orbitron', 'Montserrat', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 1);
+            color: #fff;
+            padding-bottom: 5px;
+            border-bottom: 2px solid transparent;
+            display: inline-block;
+        }
+
+        #dialogue-text {
+            font-size: 17px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.95);
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 1);
+            line-height: 1.5;
+        }
+
+        .speaker-venom {
+            border-color: var(--accent-villain) !important;
+            color: #ff8099 !important;
+            text-shadow: 0 0 18px rgba(255, 26, 92, 0.5), 0 2px 10px rgba(0, 0, 0, 1) !important;
+        }
+
+        .speaker-spidey {
+            border-color: var(--accent-hero) !important;
+            color: #80e0ff !important;
+            text-shadow: 0 0 18px rgba(0, 200, 255, 0.5), 0 2px 10px rgba(0, 0, 0, 1) !important;
+        }
+
+        /* === COMBO DISPLAY === */
+        #combo-display {
+            position: absolute;
+            bottom: 120px;
+            right: 45px;
+            left: auto;
+            transform: none;
+            text-align: right;
+            font-family: 'Bebas Neue', 'Montserrat', sans-serif;
+            font-size: 32px;
+            font-weight: 400;
+            color: #fff;
+            font-style: normal;
+            letter-spacing: 5px;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            text-shadow:
+                0 0 25px rgba(0, 200, 255, 0.8),
+                0 0 50px rgba(0, 200, 255, 0.4),
+                0 4px 15px rgba(0, 0, 0, 1);
+            pointer-events: none;
+            z-index: 900;
+            background:
+                linear-gradient(135deg, rgba(0, 30, 60, 0.9), rgba(0, 15, 35, 0.85));
+            padding: 14px 22px;
+            border-radius: 3px;
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-right: 3px solid rgba(0, 200, 255, 0.8);
+            box-shadow:
+                0 15px 40px rgba(0, 0, 0, 0.7),
+                0 0 25px rgba(0, 200, 255, 0.12);
+        }
+
+        .combo-active {
+            opacity: 1 !important;
+            transform: translateY(-5px) scale(1.03);
+        }
+
+        /* OLD CONTROLS (Hidden) */
+        #controls {
+            display: none;
+        }
+    </style>
+    height: 100%;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+    }
+
+    .bar-container {
+    width: 300px;
+    height: 6px;
+    background: #333;
+    margin-top: 20px;
+    border-radius: 3px;
+    overflow: hidden;
+    }
+
+    .bar-fill {
+    width: 0%;
+    height: 100%;
+    background: #e62429;
+    transition: width 0.1s;
+    }
+
+    #status {
+    color: #888;
+    margin-top: 10px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    }
+
+    /* --- PREMIUM UI OVERLAYS --- */
+    .overlay-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(5, 5, 16, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease-in-out;
+    }
+
+    .overlay-visible {
+    opacity: 1;
+    pointer-events: auto;
+    }
+
+    .menu-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 60px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    position: relative;
+    /* Spider-Man Tech Accents */
+    clip-path: polygon(0 0, 100% 0, 100% 85%, 95% 100%, 0 100%);
+    }
+
+    .menu-content::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #e62429, transparent);
+    }
+
+    .menu-title {
+    font-size: 48px;
+    font-weight: 900;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 6px;
+    margin-bottom: 10px;
+    text-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    }
+
+    .menu-subtitle {
+    font-size: 14px;
+    color: #aaa;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+    opacity: 0.8;
+    }
+
+    /* Segmented Difficulty Control */
+    .difficulty-selector {
+    display: flex;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+    padding: 4px;
+    margin-bottom: 30px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .diff-btn {
+    background: transparent;
+    border: none;
+    color: #888;
+    padding: 10px 25px;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    border-radius: 2px;
+    }
+
+    .diff-btn:hover {
+    color: #fff;
+    }
+
+    .diff-btn.selected {
+    background: #e62429;
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(230, 36, 41, 0.3);
+    }
+
+    /* Start Button */
+    .btn-main {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    padding: 16px 60px;
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    position: relative;
+    overflow: hidden;
+    }
+
+    .btn-main:hover {
+    background: #fff;
+    color: #000;
+    border-color: #fff;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+    }
+
+    .controls-hint {
+    margin-top: 30px;
+    color: #666;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: flex;
+    gap: 20px;
+    }
+
+    .hint-key {
+    color: #aaa;
+    font-weight: bold;
+    }
+
+    /* Victory/Defeat Specifics */
+    .result-title {
+    font-size: 72px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+    text-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    }
+
+    .victory-text {
+    color: #e62429;
+    }
+
+    .defeat-text {
+    color: #fff;
+    }
+
+    .btn-group {
+    display: flex;
+    gap: 20px;
+    }
+
+    /* --- HUD (Existing + Z-Index Fix) --- */
+    #ui-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 100;
+    transition: opacity 0.5s;
+    }
+
+    /* 1. PLAYER HUD (Bottom-Left) */
+    #spidey-hud {
+    position: absolute;
+    bottom: 50px;
+    left: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    transform: skewX(-10deg);
+    }
+
+    .player-label {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    margin-left: 2px;
+    opacity: 0.9;
+    }
+
+    .player-hp-frame {
+    position: relative;
+    padding: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(0, 0, 0, 0.5);
+    clip-path: polygon(0 0, 100% 0, 100% 80%, 95% 100%, 0 100%);
+    }
+
+    .player-hp-bg {
+    width: 320px;
+    height: 14px;
+    background: rgba(20, 20, 20, 0.8);
+    position: relative;
+    overflow: hidden;
+    }
+
+    .player-hp-bg::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 10px 10px;
+    opacity: 0.3;
+    }
+
+    #player-hp-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #e62429 0%, #ff4d4d 100%);
+    transition: width 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+    position: relative;
+    }
+
+    #player-hp-fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: repeating-linear-gradient(90deg,
+    transparent,
+    transparent 19px,
+    rgba(0, 0, 0, 0.3) 19px,
+    rgba(0, 0, 0, 0.3) 20px);
+    }
+
+    @keyframes pulse-red {
+    0% {
+    box-shadow: 0 0 0 rgba(255, 0, 0, 0);
+    border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    50% {
+    box-shadow: 0 0 15px rgba(255, 0, 0, 0.6);
+    border-color: rgba(255, 50, 50, 0.8);
+    }
+
+    100% {
+    box-shadow: 0 0 0 rgba(255, 0, 0, 0);
+    border-color: rgba(255, 255, 255, 0.2);
+    }
+    }
+
+    #spidey-hud.low-hp .player-hp-frame {
+    animation: pulse-red 1s infinite;
+    border: 1px solid #ff0000;
+    }
+
+    #spidey-hud.low-hp #player-hp-fill {
+    background: #ff0000;
+    }
+
+    /* 2. BOSS HUD (Top-Center) */
+    #venom-hud {
+    position: absolute;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 650px;
+    opacity: 1;
+    transition: opacity 0.5s;
+    }
+
+    .boss-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 6px;
+    }
+
+    .boss-name {
+    color: #fff;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    line-height: 1;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .boss-subtitle {
+    color: #aaa;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 2px;
+    opacity: 0.8;
+    }
+
+    .boss-hp-frame {
+    width: 100%;
+    padding: 4px;
+    background: rgba(10, 5, 10, 0.6);
+    clip-path: polygon(20px 0, 100% 0,
+    100% calc(100% - 10px), calc(100% - 20px) 100%,
+    0 100%, 0 10px);
+    border-top: 2px solid rgba(180, 140, 180, 0.3);
+    border-bottom: 2px solid rgba(180, 140, 180, 0.3);
+    }
+
+    .boss-hp-bg {
+    width: 100%;
+    height: 18px;
+    background: #111;
+    position: relative;
+    overflow: hidden;
+    }
+
+    #boss-hp-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #3a0a3a 0%, #6a1b6a 50%, #8a2be2 100%);
+    transition: width 0.2s ease-out;
+    position: relative;
+    }
+
+    @keyframes sheen {
+    0% {
+    left: -50%;
+    opacity: 0;
+    }
+
+    50% {
+    opacity: 0.5;
+    }
+
+    100% {
+    left: 150%;
+    opacity: 0;
+    }
+    }
+
+    #boss-hp-fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -50%;
+    width: 50%;
+    height: 100%;
+    background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.4), transparent);
+    transform: skewX(-20deg);
+    animation: sheen 3s infinite ease-in-out;
+    }
+
+    /* --- 3. DIALOGUE SYSTEM --- */
+    #dialogue-box {
+    position: absolute;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.5s ease-in-out;
+    pointer-events: none;
+    width: 60%;
+    max-width: 800px;
+    }
+
+    #dialogue-speaker {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    color: #fff;
+    padding-bottom: 2px;
+    border-bottom: 2px solid transparent;
+    display: inline-block;
+    }
+
+    #dialogue-text {
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: 0.5px;
+    text-shadow: 0 2px 5px rgba(0, 0, 0, 1);
+    line-height: 1.4;
+    }
+
+    .speaker-venom {
+    border-color: #bb86fc !important;
+    }
+
+    .speaker-spidey {
+    border-color: #e62429 !important;
+    }
+
+    /* COMBO DISPLAY */
+    #combo-display {
+    position: absolute;
+    bottom: 120px;
+    right: 60px;
+    /* Moved to bottom right near HUD */
+    left: auto;
+    transform: none;
+    text-align: right;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff;
+    font-style: italic;
+    opacity: 0;
+    transition: opacity 0.3s;
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    pointer-events: none;
+    z-index: 900;
+    }
+
+    .combo-active {
+    opacity: 1 !important;
+    }
+
+    /* OLD CONTROLS (Hidden) */
+    #controls {
+    display: none;
+    }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+
+<body>
+
+    <div id="loader">
+        <h2>SPIDER-MAN // MILES MORALES</h2>
+        <div class="bar-container">
+            <div class="bar-fill" id="progress"></div>
+        </div>
+        <div id="status">Loading Assets...</div>
+    </div>
+
+    <!-- BLACK FADE SCREEN -->
+    <div id="black-screen"></div>
+
+    <!-- CINEMATIC INTRO TEXT LAYER -->
+    <div id="cinematic-layer">
+        <div id="cinematic-text">WINTER // NYC</div>
+    </div>
+
+    <!-- START MENU OVERLAY -->
+    <div id="start-menu" class="overlay-screen overlay-visible">
+        <div class="menu-content">
+            <div class="menu-title">Spider-Man: Venom’s Hunt</div>
+            <div class="menu-subtitle">Battle for New York</div>
+
+            <div class="difficulty-selector">
+                <button class="diff-btn" id="diff-easy" onclick="setDifficulty('easy')">Easy</button>
+                <button class="diff-btn selected" id="diff-normal" onclick="setDifficulty('normal')">Normal</button>
+                <button class="diff-btn" id="diff-hard" onclick="setDifficulty('hard')">Hard</button>
+            </div>
+
+            <button class="btn-main" onclick="startGame()">START</button>
+
+            <div class="controls-hint">
+                <span><span class="hint-key">J</span> Hands</span>
+                <span><span class="hint-key">K</span> Kicks</span>
+                <span><span class="hint-key">L</span> Swing</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- END GAME OVERLAY -->
+    <div id="end-screen" class="overlay-screen">
+        <div class="menu-content">
+            <div id="end-title" class="result-title">VICTORY</div>
+            <div class="btn-group">
+                <button class="btn-main" onclick="restartGame()">RESTART</button>
+                <button class="diff-btn" style="border:1px solid #555; margin-left:20px;" onclick="showMainMenu()">MAIN
+                    MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- UI LAYER -->
+    <div id="ui-layer" style="opacity: 0;">
+        <div id="venom-hud">
+            <div class="boss-header">
+                <div class="boss-name">VENOM</div>
+                <div class="boss-subtitle">THE SYMBIOTE</div>
+            </div>
+            <div class="boss-hp-frame">
+                <div class="boss-hp-bg">
+                    <div id="boss-hp-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="spidey-hud">
+            <div class="player-label">SPIDER-MAN</div>
+            <div class="player-hp-frame">
+                <div class="player-hp-bg">
+                    <div id="player-hp-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="dialogue-box">
+            <div id="dialogue-speaker"></div>
+            <div id="dialogue-text"></div>
+        </div>
+
+        <div id="combo-display">0 HITS</div>
+
+        <div id="game-hints">
+            <div id="hint1" class="hint-text">Use combos to break Venom</div>
+            <div id="hint2" class="hint-text">Keep moving to survive</div>
+        </div>
+    </div>
+
+    <div id="game-container"></div>
+    <div id="vignette"></div>
+    <div id="snow-layer"></div>
+    <div id="damage-overlay"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // --- GLOBAL STATE ---
+        window.GAME_STATE = 'LOADING'; // LOADING, MENU, INTRO, PLAYING, ENDED
+        window.DIFFICULTY = {
+            setting: 'normal',
+            damageMult: 1.0,
+            cooldownMult: 1.0
+        };
+
+        // --- SPAWN POINT STORAGE (FIX: Separate Vectors) ---
+        const SPAWN_POINTS = {
+            spidey: new THREE.Vector3(),
+            venom: new THREE.Vector3()
+        };
+
+        // --- VISUAL COMBO STATE ---
+        let visualComboCount = 0;
+        let visualComboTimer = 0;
+
+        // --- INTRO STATE ---
+        let introTimer = 0;
+        const INTRO_DURATION = 6.0;
+
+        // --- SAFE TRANSITION FLAG ---
+        let gameplayStartDelay = 0;
+
+        // --- GLOBAL UI FUNCTIONS ---
+        window.setDifficulty = function (level) {
+            // Update UI
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+            document.getElementById('diff-' + level).classList.add('selected');
+
+            // Set Logic
+            window.DIFFICULTY.setting = level;
+            if (level === 'easy') {
+                window.DIFFICULTY.damageMult = 0.75;
+                window.DIFFICULTY.cooldownMult = 1.25; // Slower
+            } else if (level === 'normal') {
+                window.DIFFICULTY.damageMult = 1.0;
+                window.DIFFICULTY.cooldownMult = 1.0;
+            } else if (level === 'hard') {
+                window.DIFFICULTY.damageMult = 1.25;
+                window.DIFFICULTY.cooldownMult = 0.8; // Faster
+            }
+        };
+
+        window.startGame = function () {
+            document.getElementById('start-menu').classList.remove('overlay-visible');
+
+            // 1. Instant Black Screen setup
+            const blackScreen = document.getElementById('black-screen');
+            blackScreen.style.transition = 'none';
+            blackScreen.style.opacity = '1';
+
+            // Start State
+            window.GAME_STATE = 'INTRO';
+            introTimer = INTRO_DURATION;
+
+            resetGameLogic();
+            venom.aiEnabled = false; // Disable AI during intro
+
+            // Request pointer lock now (needs user interaction)
+            document.body.requestPointerLock();
+
+            // Cinematic Text Setup
+            const txt = document.getElementById('cinematic-text');
+            const cinLayer = document.getElementById('cinematic-layer');
+            cinLayer.style.opacity = 1;
+            txt.style.opacity = 0;
+            txt.style.transform = "scale(0.9)";
+
+            // 2. Fade Out Black Screen (Reveal Scene) quickly
+            setTimeout(() => {
+                blackScreen.style.transition = 'opacity 1.5s ease-out';
+                blackScreen.style.opacity = '0';
+            }, 300); // 0.3s black hold
+
+            // 3. Text Fade In
+            setTimeout(() => {
+                txt.style.opacity = 1;
+                txt.style.transform = "scale(1.0)";
+            }, 500);
+
+            // 4. Text Fade Out
+            setTimeout(() => {
+                txt.style.opacity = 0;
+            }, 1800); // Shorter duration per request
+        };
+
+        window.restartGame = function () {
+            document.getElementById('end-screen').classList.remove('overlay-visible');
+            resetGameLogic();
+            window.GAME_STATE = 'PLAYING';
+            venom.aiEnabled = true;
+            document.body.requestPointerLock();
+        };
+
+        window.showMainMenu = function () {
+            document.getElementById('end-screen').classList.remove('overlay-visible');
+            document.getElementById('start-menu').classList.add('overlay-visible');
+            document.getElementById('ui-layer').style.opacity = 0;
+            window.GAME_STATE = 'MENU';
+        };
+
+        window.showEndScreen = function (isVictory) {
+            window.GAME_STATE = 'ENDED';
+            const title = document.getElementById('end-title');
+            title.innerText = isVictory ? "VICTORY" : "DEFEAT";
+            title.className = isVictory ? "result-title victory-text" : "result-title defeat-text";
+            document.getElementById('end-screen').classList.add('overlay-visible');
+            document.exitPointerLock();
+        };
+
+        function startGameplayAfterIntro() {
+            window.GAME_STATE = 'PLAYING';
+            venom.aiEnabled = true;
+            document.getElementById('ui-layer').style.opacity = 1;
+            document.getElementById('cinematic-layer').style.opacity = 0; // Ensure hidden
+
+            // --- FIX: NO JITTER TRANSITION ---
+            // 1. Force position logic (don't use snapToVisualPosition)
+            spidey.mesh.position.copy(SPAWN_POINTS.spidey);
+            spidey.mesh.rotation.y = Math.PI;
+            spidey.velocity.set(0, 0, 0);
+            spidey.state = 'IDLE'; // Ensure idle logic state
+
+            // 2. Add 1-frame safety skip for physics logic
+            gameplayStartDelay = 0.1; // 100ms safety skip
+
+            // Trigger Intro Dialogue
+            setTimeout(() => {
+                const l1 = DIALOGUE_POOLS.intro[0];
+                const l2 = DIALOGUE_POOLS.intro[2];
+                DialogueSys.triggerSequence([l1, l2]);
+            }, 1000);
+
+            // Show Hints
+            showHints();
+        }
+
+        function showHints() {
+            const h1 = document.getElementById('hint1');
+            const h2 = document.getElementById('hint2');
+
+            setTimeout(() => { h1.style.opacity = 1; h1.style.transform = "translateY(0)"; }, 2000);
+            setTimeout(() => { h1.style.opacity = 0; h1.style.transform = "translateY(-10px)"; }, 6000);
+
+            setTimeout(() => { h2.style.opacity = 1; h2.style.transform = "translateY(0)"; }, 7000);
+            setTimeout(() => { h2.style.opacity = 0; h2.style.transform = "translateY(-10px)"; }, 11000);
+        }
+
+        function resetGameLogic() {
+            // Reset HP
+            spidey.health = spidey.maxHealth;
+            venom.health = venom.maxHealth;
+            updateHealthUI();
+
+            // Reset Dialogue
+            DialogueSys.triggered50 = false;
+            DialogueSys.triggered25 = false;
+            DialogueSys.fightEnded = false;
+            DialogueSys.hide();
+            DialogueSys.queue = [];
+
+            // Reset Combo
+            updateVisualCombo(true);
+
+            // FIX: Robust Spawn Logic using stored SPAWN_POINTS
+            if (spidey.mesh && venom.mesh) {
+                // 1. Assign positions using copy() to prevent reference issues
+                spidey.mesh.position.copy(SPAWN_POINTS.spidey);
+                venom.mesh.position.copy(SPAWN_POINTS.venom);
+
+                // 2. Ensure Venom is visible and alive
+                venom.mesh.visible = true;
+                if (venom.mesh.getObjectByName('mixamorigHips')) {
+                    venom.mesh.getObjectByName('mixamorigHips').position.set(0, 0, 0);
+                }
+
+                // Reset States
+                spidey.state = 'IDLE';
+                spidey.velocity.set(0, 0, 0);
+
+                venom.state = 'IDLE';
+                venom.aiCooldown = 2.0;
+                venom.jumpCooldown = 0; // Reset jump timer
+                venom.repositionTimer = 0; // Reset reposition
+                venom.prevDist = 10.0;
+
+                // Reset Animations
+                playOneShot(spidey, 'idle');
+                fadeToAction(venom, 'idle', 0.1);
+
+                // 3. Debug Verification (Console)
+                console.log("--- GAME RESET ---");
+                console.log(`Spidey Pos: ${spidey.mesh.position.x.toFixed(2)}, ${spidey.mesh.position.y.toFixed(2)}, ${spidey.mesh.position.z.toFixed(2)}`);
+                console.log(`Venom Pos: ${venom.mesh.position.x.toFixed(2)}, ${venom.mesh.position.y.toFixed(2)}, ${venom.mesh.position.z.toFixed(2)}`);
+                console.log(`Venom Visible: ${venom.mesh.visible}`);
+            }
+        }
+
+        // --- DIALOGUE DATA ---
+        const DIALOGUE_POOLS = {
+            intro: [
+                { s: 'VENOM', t: "You can’t run forever, Spider-Man." },
+                { s: 'VENOM', t: "This city will break you." },
+                { s: 'SPIDER-MAN', t: "You picked the wrong rooftop." },
+                { s: 'SPIDER-MAN', t: "Yeah, big guy… let’s dance." }
+            ],
+            // COMBAT CONTEXT (Rare: 10-15s)
+            combat_venom: [
+                "I can smell your fear.", "You’re getting tired.", "You can’t escape me.",
+                "The symbiote is stronger than you.", "Your web tricks won’t save you.",
+                "I own this city.", "You fight like a child.", "You’re slowing down.",
+                "I will crush you.", "Your strength is fading.", "This ends tonight.",
+                "You belong on your knees.", "I will tear you apart.",
+                "Your strength is nothing.", "I will wear you down.",
+                "The symbiote is endless.", "Every hit makes you weaker.",
+                "This rooftop will be your grave.", "You fight well… for prey.",
+                "You’re running out of tricks.", "I will break you.",
+                "You feel that? Fear.", "You can’t win this."
+            ],
+            combat_spidey: [
+                "Wow, you ever take a breath?", "You always this grumpy?",
+                "I’ve fought worse. Usually before breakfast.", "You talk a lot for a guy who misses.",
+                "Careful, you’re gonna pull something.", "That all you got?",
+                "You know therapy is cheaper, right?", "You should really work on that attitude.",
+                "Still standing!", "Missed me!", "Too slow!", "You’re not very subtle.",
+                "Let me guess… angry childhood?",
+                "Okay, that one actually hurt.", "Man, you really need a hobby.",
+                "You ever get tired of monologuing?", "Is this your first rooftop fight?",
+                "Guess cardio day paid off!", "Wow, personal space, please.",
+                "I’ve dealt with worse.", "That was close.", "You gotta be quicker than that."
+            ],
+            // CHASE CONTEXT (Player running/swinging)
+            chase_venom: [
+                "You can run, Spider-Man.", "I will catch you.", "The city has no place to hide.",
+                "Your webs won’t save you.", "Keep running. I like it.", "You’re getting tired.",
+                "I smell your fear.", "You can’t escape me.", "I’m right behind you.", "Run faster."
+            ],
+            chase_spidey: [
+                "Nope. Nope. Nope.", "Ever heard of personal space?", "Okay, cardio time.",
+                "You really don’t quit, huh?", "This is why I skip leg day.", "Catch me if you can!",
+                "Yeah, still faster.", "You’re not great at corners.", "Too slow!", "I’m just stretching!"
+            ],
+            // IDLE/STANDOFF CONTEXT (Close but passive)
+            idle_venom: [
+                "Look at you.", "You hesitate.", "You know this ends badly.", "Still breathing.",
+                "This rooftop will be yours last.", "Say your last joke.", "I’m enjoying this.",
+                "You should be afraid."
+            ],
+            idle_spidey: [
+                "So… awkward silence?", "You always stare like that?", "We doing this or…?",
+                "Just checking, you done yet?", "Okay, that’s creepy.", "You gonna talk or fight?",
+                "This feels like a bad idea.", "I don’t like this pause."
+            ],
+            // TRIGGERS
+            hp50: [
+                { s: 'VENOM', t: "I’m just getting started!" },
+                { s: 'SPIDER-MAN', t: "Uh-oh. That’s never good." }
+            ],
+            hp25: [
+                { s: 'VENOM', t: "I will not be defeated!" },
+                { s: 'SPIDER-MAN', t: "Okay, now you’re officially scary." }
+            ],
+            victory: [
+                { s: 'SPIDER-MAN', t: "Guess the rooftop’s mine." },
+                { s: 'SPIDER-MAN', t: "Next time, try anger management." }
+            ],
+            defeat: [
+                { s: 'VENOM', t: "This city is mine." }
+            ]
+        };
+
+        // --- DIALOGUE SYSTEM ---
+        const DialogueSys = {
+            // State
+            active: false,
+            displayTimer: 0,
+            displayDuration: 2.5, // How long text stays on screen
+
+            // Scheduling Timers
+            minGapTimer: 0,       // Enforces gap between lines (4-6s)
+            nextBanterTimer: 2.0, // Global cooldown for random banter (8-14s)
+            silenceTimer: 0,      // Time since last line finished (Failsafe)
+
+            // Context Tracking
+            chaseTimer: 0,
+
+            // Data
+            queue: [], // {s: speaker, t: text, p: priority}
+            lastLines: { venom: null, spidey: null },
+
+            // Triggers
+            triggered50: false,
+            triggered25: false,
+            fightEnded: false,
+
+            // --- MAIN UPDATE LOOP ---
+            update: function (dt, dist, spideyState, venomState) {
+                // 0. CHECK BLOCKING STATES (HitStop safety)
+                // Accessing global hitStopTimer. If it's > 0, pause timers/updates to avoid interrupting heavy hits
+                if (typeof hitStopTimer !== 'undefined' && hitStopTimer > 0) return;
+
+                // 1. UPDATE CONTEXT (Chase Timer)
+                const isMovingAway = spideyState === 'RUN' || (spideyState === 'ACTION' && spidey.currentActionName === 'swingEnd');
+                if (dist > 12.0 || (dist > 7.0 && isMovingAway)) {
+                    this.chaseTimer += dt;
+                } else {
+                    this.chaseTimer = 0;
+                }
+
+                // 2. HANDLE ACTIVE DISPLAY
+                if (this.active) {
+                    this.displayTimer -= dt;
+                    if (this.displayTimer <= 0) {
+                        this.hide();
+                    }
+                    return; // Block scheduling while text is visible
+                }
+
+                // 3. UPDATE TIMERS (When inactive)
+                this.minGapTimer -= dt;
+                this.nextBanterTimer -= dt;
+                this.silenceTimer += dt;
+
+                // 4. SCHEDULER LOGIC
+                // Only try to play if we satisfied the Minimum Gap (Anti-Spam Rule)
+                if (this.minGapTimer <= 0) {
+
+                    // A) Play Queued Line (Highest Priority)
+                    if (this.queue.length > 0) {
+                        const next = this.queue.shift();
+                        this.show(next.s, next.t);
+                        return;
+                    }
+
+                    // B) Silence Failsafe (Keep game alive)
+                    // If no line for 12s and fight active, force a line
+                    if (!this.fightEnded && this.silenceTimer > 12.0) {
+                        this.triggerContextLine(dist, spideyState, venomState);
+                        return;
+                    }
+
+                    // C) Random Banter (Global Cooldown)
+                    if (!this.fightEnded && this.nextBanterTimer <= 0) {
+                        this.triggerContextLine(dist, spideyState, venomState);
+                    }
+                }
+            },
+
+            // --- DISPLAY LOGIC ---
+            show: function (speaker, text) {
+                const box = document.getElementById('dialogue-box');
+                const sLabel = document.getElementById('dialogue-speaker');
+                const tLabel = document.getElementById('dialogue-text');
+
+                sLabel.innerText = speaker;
+                sLabel.className = speaker === 'VENOM' ? 'speaker-venom' : 'speaker-spidey';
+                tLabel.innerText = text;
+
+                box.style.opacity = 1;
+                this.active = true;
+                this.displayTimer = this.displayDuration;
+
+                // Track history to prevent immediate repeats
+                const key = speaker === 'VENOM' ? 'venom' : 'spidey';
+                this.lastLines[key] = text;
+            },
+
+            hide: function () {
+                document.getElementById('dialogue-box').style.opacity = 0;
+                this.active = false;
+
+                // RESET SCHEDULING ON FINISH
+                // 1. Min Gap: Hard minimum gap of 4 seconds (Anti-Spam)
+                // This means absolute silence for 4s after text disappears.
+                this.minGapTimer = 4.0;
+
+                // 2. Reset Silence Timer
+                this.silenceTimer = 0;
+            },
+
+            // --- QUEUE MANAGEMENT ---
+            queueLine: function (speaker, text, priority = false) {
+                // Anti-Repeat Check
+                const key = speaker === 'VENOM' ? 'venom' : 'spidey';
+                if (this.lastLines[key] === text) return;
+
+                if (priority) {
+                    // Critical lines (Intro/Threshold/End) skip queue limit
+                    this.queue.push({ s: speaker, t: text, p: true });
+                } else {
+                    // Normal banter: Limit queue to 2 to prevent stale lines
+                    if (this.queue.length < 2) {
+                        this.queue.push({ s: speaker, t: text, p: false });
+                    }
+                }
+            },
+
+            // --- CONTENT SELECTION ---
+            triggerContextLine: function (dist, spideyState, venomState) {
+                // Determine Context Priority: COMBAT > IDLE > CHASE
+                let context = 'combat';
+
+                const spideyAttacking = spideyState === 'ACTION' && spidey.currentActionName !== 'swingEnd';
+                const venomAttacking = venomState === 'ACTION';
+
+                // 1. COMBAT
+                if (dist < 8.0 || spideyAttacking || venomAttacking) {
+                    context = 'combat';
+                    if (spideyAttacking) return; // Don't interrupt player combo
+                }
+                // 2. IDLE / STANDOFF
+                else if (dist < 14.0 && !spideyAttacking && !venomAttacking) {
+                    context = 'idle';
+                }
+                // 3. CHASE (Gated by timer)
+                else if (this.chaseTimer > 2.5) {
+                    context = 'chase';
+                }
+                else {
+                    context = 'combat'; // Fallback
+                }
+
+                // Pick Speaker
+                const isVenom = Math.random() < 0.5;
+                const speaker = isVenom ? 'VENOM' : 'SPIDER-MAN';
+
+                // Select Pool
+                let pool = [];
+                if (context === 'chase') pool = isVenom ? DIALOGUE_POOLS.chase_venom : DIALOGUE_POOLS.chase_spidey;
+                else if (context === 'idle') pool = isVenom ? DIALOGUE_POOLS.idle_venom : DIALOGUE_POOLS.idle_spidey;
+                else pool = isVenom ? DIALOGUE_POOLS.combat_venom : DIALOGUE_POOLS.combat_spidey;
+
+                // Filter Repeats
+                const lastLine = isVenom ? this.lastLines.venom : this.lastLines.spidey;
+                let candidates = pool.filter(l => l !== lastLine);
+                if (candidates.length === 0) candidates = pool;
+
+                // IMPROVED SELECTION: Shuffle to ensure full pool usage
+                // Simple Fisher-Yates shuffle
+                for (let i = candidates.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+                }
+                const text = candidates[0];
+
+                // ADD TO QUEUE (Don't show immediately)
+                this.queueLine(speaker, text, false);
+
+                // Reset banter timer to control frequency
+                // We want the next *trigger* to happen such that lines appear every ~6-9 seconds total cycle
+                // Since minGap is 4.0s (silence), and text is 2.5s.
+                // We set banter timer to ensure we don't trigger too fast after the min gap.
+                // Setting to 3.5 - 6.5s ensures we are in the target range.
+                this.nextBanterTimer = 3.5 + Math.random() * 3.0;
+            },
+
+            triggerSequence: function (seqArray) {
+                // Priority Sequence (Intro/Thresholds)
+                // Clear banter from queue to prioritize this
+                this.queue = this.queue.filter(q => q.p === true);
+
+                seqArray.forEach(item => {
+                    this.queueLine(item.s, item.t, true);
+                });
+            }
+        };
+
+
+        // --- CONFIGURATION ---
+        const ASSETS = {
+            rooftop: 'https://raw.githubusercontent.com/enigma-glitch11/rooftop/main/rooftops.glb',
+            venom: 'https://raw.githubusercontent.com/enigma-glitch11/VENOM2/main/venom2.glb',
+            spiderman: 'https://raw.githubusercontent.com/enigma-glitch11/SPIDEY/main/spiderrmaam.glb'
+        };
+
+        const PHYSICS = {
+            gravity: 30.0,
+            walkSpeed: 9.0,
+            rotateSpeed: 4.0,
+            snapDistance: 1.5,
+            cameraLerp: 0.1,
+            chaseDistance: 25.0,
+            chaseStartDistance: 20.0,
+            chaseStopDistance: 30.0,
+            spideyRadius: 0.5,
+            venomRadius: 0.85,
+            minSeparation: 1.35
+        };
+
+        // --- HITBOX DEFINITIONS (TUNED FOR RELIABILITY) ---
+        const ATTACK_DATA = {
+            spidey: {
+                // TASK B: PLAYER DAMAGE BUFF (approx 15-20 hits to kill 1000 HP boss)
+                // ADJUSTED TIMING: starts much later to match impact
+                'punch1': { start: 0.4, end: 0.7, bone: 'RightHand', radius: 0.9, damage: 45 },
+                'punch2': { start: 0.4, end: 0.7, bone: 'LeftHand', radius: 0.9, damage: 60 },
+                'kick1': { start: 0.4, end: 0.8, bone: 'RightFoot', radius: 1.0, damage: 50 },
+                'kick2': { start: 0.4, end: 0.8, bone: 'LeftFoot', radius: 1.0, damage: 75 }
+            },
+            venom: {
+                // BOSS TIER DAMAGE: increased to be threatening against 150 HP Spidey
+                'punch1': { start: 0.6, end: 0.85, bone: 'RightHand', radius: 1.7, damage: 10 },
+
+                // Heavy damage
+                'punch2': { start: 0.60, end: 0.80, bone: 'LeftHand', radius: 2.1, normalized: true, damage: 18 },
+
+                // Ultimate damage (Punisher)
+                'jumpAttack': { start: 0.8, end: 1.15, bone: 'RightHand', radius: 2.2, damage: 25 }
+            }
+        };
+
+        let scene, camera, renderer, clock, sunLight;
+        let mixers = [];
+        let rooftopColliders = [];
+        let webLine; // NEW: Global variable for the web visual
+
+        // HIT SPARK SYSTEM (Reverted by request - logic removed, structure remains for compatibility)
+        // Feel System Globals
+        let hitStopTimer = 0.0;
+        let shakeIntensity = 0.0;
+        const HIT_STOP_DURATION = 0.05; // Tuned for punchy feel
+
+        const SHAKE_SMALL = 0.3;
+        const SHAKE_HEAVY = 0.6;
+
+        let currentLookAt = new THREE.Vector3(0, 5, 0);
+
+        const keys = { w: false, a: false, s: false, d: false };
+
+        // SPIDER-MAN STATE
+        const spidey = {
+            mesh: null,
+            mixer: null,
+            actions: {},
+            bones: {},
+            velocity: new THREE.Vector3(),
+            state: 'IDLE',
+            health: 150, // Buffed to 150 for Boss Fight scale
+            maxHealth: 150,
+            currentAction: null,
+            currentActionName: null,
+            attackRegistered: false,
+            combo: {
+                active: false,
+                type: null,
+                count: 0,
+                queued: null
+            }
+        };
+
+        const venom = {
+            mesh: null,
+            mixer: null,
+            actions: {},
+            bones: {},
+            velocity: new THREE.Vector3(),
+            state: 'IDLE',
+            health: 2000, // BOSS HP: 2000 (Reduced from 3000)
+            maxHealth: 2000,
+            currentAction: null,
+            currentActionName: null,
+            attackRegistered: false,
+            isLocked: false,
+            aiEnabled: false,
+            aiCooldown: 0,
+            jumpCooldown: 0,
+            repositionTimer: 0,
+            prevDist: 10.0,
+            isChasing: false
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            // === WINTER NIGHT ATMOSPHERE ===
+            scene.background = new THREE.Color(0x020a18);
+            scene.fog = new THREE.FogExp2(0x0a1830, 0.028);
+
+            // --- NEW: WEB LINE VISUAL SETUP ---
+            // Simple white line geometry
+            const webGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 50, 0)]);
+            const webMat = new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.8, transparent: true });
+            webLine = new THREE.Line(webGeo, webMat);
+            webLine.visible = false; // Hidden by default
+            webLine.frustumCulled = false; // Always render if visible
+            scene.add(webLine);
+            // ----------------------------------
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.85;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            // === AAA WINTER NIGHT LIGHTING SYSTEM ===
+
+            // Deep night ambient - very low, cold blue
+            const ambient = new THREE.AmbientLight(0x0a1525, 0.35);
+            scene.add(ambient);
+
+            // Arctic moon key light - cold blue, dramatic top-down angle
+            sunLight = new THREE.DirectionalLight(0x4a8fff, 2.8);
+            sunLight.position.set(-25, 65, 20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 150;
+            sunLight.shadow.bias = -0.0004;
+            scene.add(sunLight);
+
+            // Magenta villain presence fill light
+            const villainFill = new THREE.DirectionalLight(0xff1a5c, 1.6);
+            villainFill.position.set(35, 12, -18);
+            scene.add(villainFill);
+
+            // Cyan hero rim light for silhouette
+            const heroRim = new THREE.DirectionalLight(0x00d4ff, 1.4);
+            heroRim.position.set(-25, 20, -35);
+            scene.add(heroRim);
+
+            // City glow warm backlight (orange horizon)
+            const cityGlow = new THREE.DirectionalLight(0xff9944, 0.6);
+            cityGlow.position.set(0, -5, 50);
+            scene.add(cityGlow);
+
+            // === NEON POINT LIGHTS ===
+
+            // Primary red neon - villain side
+            const neonRed1 = new THREE.PointLight(0xff1a5c, 2.0, 80, 2.0);
+            neonRed1.position.set(-12, 4, 8);
+            scene.add(neonRed1);
+
+            // Secondary red for depth
+            const neonRed2 = new THREE.PointLight(0xff1a5c, 1.0, 50, 2.5);
+            neonRed2.position.set(14, 5, -12);
+            scene.add(neonRed2);
+
+            // Primary cyan neon - hero side
+            const neonCyan1 = new THREE.PointLight(0x00d4ff, 1.8, 90, 1.8);
+            neonCyan1.position.set(12, 5, 10);
+            scene.add(neonCyan1);
+
+            // Secondary cyan for wrap
+            const neonCyan2 = new THREE.PointLight(0x00d4ff, 0.9, 60, 2.2);
+            neonCyan2.position.set(-18, 4, -10);
+            scene.add(neonCyan2);
+
+            // Purple accent for mystery/depth
+            const neonPurple = new THREE.PointLight(0x9b30ff, 0.7, 70, 2.5);
+            neonPurple.position.set(0, 10, -25);
+            scene.add(neonPurple);
+
+            // World-space snow only (no CSS overlay)
+            createSnowParticles();
+
+            clock = new THREE.Clock();
+
+            window.addEventListener('resize', onResize);
+            window.addEventListener('keydown', (e) => {
+                if (window.GAME_STATE !== 'PLAYING') return;
+
+                const k = e.key.toLowerCase();
+                if (keys.hasOwnProperty(k)) keys[k] = true;
+                if (e.repeat) return;
+
+                handleDebugKeys(e.key);
+            });
+            window.addEventListener('keyup', (e) => {
+                const k = e.key.toLowerCase();
+                if (keys.hasOwnProperty(k)) keys[k] = false;
+            });
+
+            window.addEventListener('mousedown', (e) => {
+                if (window.GAME_STATE !== 'PLAYING') return;
+                if (e.button === 0) triggerSpideyCombo('hand');
+                if (e.button === 2) triggerSpideyCombo('leg');
+            });
+            window.addEventListener('contextmenu', e => e.preventDefault());
+
+            loadAssets();
+        }
+
+        function handleDebugKeys(key) {
+            const k = key.toLowerCase();
+
+            // SWING ACTION (Legacy '5' or New 'L')
+            if (k === '5' || k === 'l') {
+                playOneShot(spidey, 'swingEnd', 1.3);
+                return;
+            }
+            // HAND COMBO (Legacy '1' or New 'J')
+            if (k === '1' || k === 'j') triggerSpideyCombo('hand');
+
+            // KICK COMBO (Legacy '2' or New 'K')
+            if (k === '2' || k === 'k') triggerSpideyCombo('leg');
+
+            // MANUAL TOGGLE (Now optional since auto-enabled)
+            if (k === 'v') {
+                venom.aiEnabled = !venom.aiEnabled;
+            }
+        }
+
+        function triggerSpideyCombo(type) {
+            if (spidey.state === 'ACTION' && spidey.combo.active) {
+                spidey.combo.queued = type;
+                return;
+            }
+            spidey.combo.active = true;
+            spidey.combo.type = type;
+            spidey.combo.count = 0;
+            executeComboMove();
+        }
+
+        function executeComboMove() {
+            const type = spidey.combo.type;
+            const count = spidey.combo.count;
+
+            let actionName = '';
+            if (type === 'hand') {
+                actionName = (count % 2 === 0) ? 'punch1' : 'punch2';
+            } else {
+                actionName = (count % 2 === 0) ? 'kick1' : 'kick2';
+            }
+
+            // --- SPEED TUNING ---
+            // Tuned to 1.8 (Medium-Fast) as requested
+            const speed = 1.8;
+            playOneShot(spidey, actionName, speed);
+        }
+
+        function continueCombo() {
+            if (spidey.combo.queued) {
+                if (spidey.combo.queued !== spidey.combo.type) {
+                    spidey.combo.type = spidey.combo.queued;
+                    spidey.combo.count = 0;
+                } else {
+                    spidey.combo.count++;
+                }
+                spidey.combo.queued = null;
+                executeComboMove();
+            } else {
+                spidey.combo.active = false;
+                spidey.combo.count = 0;
+                spidey.state = 'IDLE';
+            }
+        }
+
+        function resolveCharacterCollision() {
+            if (!spidey.mesh || !venom.mesh) return;
+
+            const sHips = spidey.mesh.getObjectByName('mixamorigHips') || spidey.mesh;
+            const vHips = venom.mesh.getObjectByName('mixamorigHips') || venom.mesh.getObjectByName('Hips') || venom.mesh;
+
+            const sPos = new THREE.Vector3();
+            const vPos = new THREE.Vector3();
+
+            sHips.getWorldPosition(sPos);
+            vHips.getWorldPosition(vPos);
+
+            const dx = sPos.x - vPos.x;
+            const dz = sPos.z - vPos.z;
+            const distSq = dx * dx + dz * dz;
+            const minDist = PHYSICS.minSeparation;
+
+            if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq);
+
+                let nx = dx / dist;
+                let nz = dz / dist;
+
+                if (dist < 0.01) { nx = 1; nz = 0; }
+
+                const overlap = minDist - dist;
+
+                spidey.mesh.position.x += nx * overlap;
+                spidey.mesh.position.z += nz * overlap;
+            }
+        }
+
+        function updateCombatLogic(dt) {
+            checkAttackHit(spidey, venom, ATTACK_DATA.spidey);
+            checkAttackHit(venom, spidey, ATTACK_DATA.venom);
+        }
+
+        function updateVisualCombo(reset) {
+            const display = document.getElementById('combo-display');
+
+            if (reset) {
+                visualComboCount = 0;
+                display.classList.remove('combo-active');
+                return;
+            }
+
+            visualComboCount++;
+            visualComboTimer = 1.5;
+
+            // Only show if consecutive hits >= 3
+            if (visualComboCount >= 3) {
+                display.innerText = visualComboCount + " HIT COMBO";
+                display.classList.add('combo-active');
+
+                // Subtle pop effect
+                display.style.transform = "scale(1.2)";
+                setTimeout(() => { display.style.transform = "scale(1.0)"; }, 100);
+            }
+        }
+
+        function checkAttackHit(attacker, defender, attackData) {
+            // Must be in ACTION state
+            if (attacker.state !== 'ACTION' || !attacker.currentAction || !attacker.currentActionName) return;
+            // Single hit per attack rule
+            if (attacker.attackRegistered) return;
+
+            const animName = attacker.currentActionName;
+            const data = attackData[animName];
+
+            if (!data) return;
+
+            const time = attacker.currentAction.time;
+            const clip = attacker.currentAction.getClip();
+            const duration = clip.duration;
+
+            // CHECK WINDOW (Supports normalized 0-1 or seconds)
+            let isOpen = false;
+            if (data.normalized) {
+                // Normalized check (0.0 to 1.0)
+                // Prevents div by zero if duration is 0 (unlikely)
+                if (duration > 0) {
+                    const normTime = time / duration;
+                    if (normTime >= data.start && normTime <= data.end) isOpen = true;
+                }
+            } else {
+                // Legacy check (Seconds)
+                if (time >= data.start && time <= data.end) isOpen = true;
+            }
+
+            if (isOpen) {
+                let hitboxPos = new THREE.Vector3();
+
+                // --- FIX: Special handling for Venom Jump Attack Landing ---
+                if (attacker === venom && animName === 'jumpAttack') {
+                    // Use root position for landing impact (AOE around feet)
+                    hitboxPos.copy(attacker.mesh.position);
+                }
+                else {
+                    // Standard Bone Hitbox
+                    const bone = attacker.bones[data.bone];
+                    if (bone) {
+                        bone.getWorldPosition(hitboxPos);
+                    } else {
+                        // Fallback
+                        attacker.mesh.getWorldPosition(hitboxPos);
+                        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(attacker.mesh.quaternion);
+                        hitboxPos.add(fwd.multiplyScalar(0.8));
+                        hitboxPos.y += 1.3;
+                    }
+                }
+
+                const defPos = defender.mesh.position.clone();
+                defPos.y += 1.0;
+
+                // For Jump Attack, ignore vertical distance difference mostly (ground shockwave)
+                if (attacker === venom && animName === 'jumpAttack') {
+                    // Flatten Y for distance check
+                    hitboxPos.y = 0;
+                    defPos.y = 0;
+                }
+
+                const dist = hitboxPos.distanceTo(defPos);
+
+                // Dynamic hurtbox radius
+                let defenderRadius = (defender === venom) ? PHYSICS.venomRadius : PHYSICS.spideyRadius;
+                if (defender === spidey) defenderRadius = 0.9;
+
+                // Slightly larger radius for jump smash
+                let attackRadius = data.radius;
+                if (animName === 'jumpAttack') attackRadius = 3.0; // Ensure 3.0m landing radius as requested
+
+                const hitDist = attackRadius + defenderRadius;
+
+                // CONTACT CONFIRMED
+                if (dist < hitDist) {
+                    let damageMultiplier = 1.0;
+
+                    // --- REBALANCED SWING MECHANICS ---
+                    if (defender === spidey && spidey.state === 'ACTION' && spidey.currentActionName === 'swingEnd') {
+                        const sClip = spidey.currentAction.getClip();
+                        const sTime = spidey.currentAction.time;
+                        const sDur = sClip.duration;
+                        const sProg = sTime / sDur;
+
+                        // Rule 1: I-Frames only for first 30% (Liftoff/Escape)
+                        if (sProg < 0.30) {
+                            return; // Invincible
+                        }
+
+                        // Rule 2: Vulnerable afterwards, but reduced damage (60%)
+                        damageMultiplier = 0.6;
+                    }
+                    // ----------------------------------
+
+                    attacker.attackRegistered = true;
+                    triggerHitStop();
+
+                    // --- NEW: DAMAGE LOGIC ---
+                    let damage = data.damage || 10;
+
+                    // APPLY DIFFICULTY SCALING (If Venom Attacking)
+                    if (attacker === venom) {
+                        damage *= window.DIFFICULTY.damageMult;
+                    }
+
+                    damage = Math.floor(damage * damageMultiplier); // Apply swing reduction
+
+                    defender.health = Math.max(0, defender.health - damage);
+                    updateHealthUI();
+
+                    if (defender === venom) {
+                        triggerCameraShake(SHAKE_SMALL);
+                        triggerVenomHitReaction();
+
+                        updateVisualCombo(false); // Increment
+                    } else if (defender === spidey) {
+                        triggerCameraShake(SHAKE_HEAVY);
+                        triggerDamageFlash();
+                        updateVisualCombo(true); // Reset
+                    }
+                }
+            }
+        }
+
+        function updateHealthUI() {
+            // Update Player Bar
+            const pPct = (spidey.health / spidey.maxHealth) * 100;
+            document.getElementById('player-hp-fill').style.width = pPct + '%';
+
+            // Low HP Logic (Pulse Effect)
+            const playerHud = document.getElementById('spidey-hud');
+            if (spidey.health < spidey.maxHealth * 0.25) {
+                playerHud.classList.add('low-hp');
+            } else {
+                playerHud.classList.remove('low-hp');
+            }
+
+            // Update Boss Bar
+            const vPct = (venom.health / venom.maxHealth) * 100;
+            document.getElementById('boss-hp-fill').style.width = vPct + '%';
+
+            // --- DIALOGUE TRIGGER LOGIC ---
+            if (DialogueSys.fightEnded) return;
+
+            // Victory
+            if (venom.health <= 0) {
+                DialogueSys.fightEnded = true;
+                const r = Math.random();
+                const line = DIALOGUE_POOLS.victory[Math.floor(r * DIALOGUE_POOLS.victory.length)];
+                DialogueSys.triggerSequence([line]);
+                // Optional: Stop AI
+                venom.aiEnabled = false;
+                venom.state = 'IDLE';
+
+                // Show Victory Screen
+                setTimeout(() => window.showEndScreen(true), 2000);
+                return;
+            }
+
+            // Defeat
+            if (spidey.health <= 0) {
+                DialogueSys.fightEnded = true;
+                const line = DIALOGUE_POOLS.defeat[0];
+                DialogueSys.triggerSequence([line]);
+
+                // Show Defeat Screen
+                setTimeout(() => window.showEndScreen(false), 2000);
+                return;
+            }
+
+            // Thresholds
+            if (!DialogueSys.triggered50 && vPct <= 50) {
+                DialogueSys.triggered50 = true;
+                DialogueSys.triggerSequence(DIALOGUE_POOLS.hp50);
+            }
+            if (!DialogueSys.triggered25 && vPct <= 25) {
+                DialogueSys.triggered25 = true;
+                DialogueSys.triggerSequence(DIALOGUE_POOLS.hp25);
+            }
+        }
+
+        function triggerHitStop() {
+            hitStopTimer = HIT_STOP_DURATION;
+        }
+
+        function triggerCameraShake(amount) {
+            shakeIntensity = amount;
+        }
+
+        function triggerDamageFlash() {
+            const overlay = document.getElementById('damage-overlay');
+            overlay.style.opacity = '1';
+            setTimeout(() => {
+                overlay.style.opacity = '0';
+            }, 100);
+        }
+
+        function triggerVenomHitReaction() {
+            if (!venom.mesh) return;
+
+            // Venom super armor during attacks
+            if (venom.state === 'IDLE' || venom.state === 'WALK') {
+                const recoilDir = new THREE.Vector3().subVectors(venom.mesh.position, spidey.mesh.position).normalize();
+                recoilDir.y = 0;
+                venom.mesh.position.add(recoilDir.multiplyScalar(0.25));
+
+                const hitAnim = venom.actions.roar;
+                if (hitAnim) {
+                    if (venom.currentAction && venom.currentAction !== hitAnim) {
+                        venom.currentAction.stop();
+                    }
+                    hitAnim.reset();
+                    hitAnim.setLoop(THREE.LoopOnce);
+                    hitAnim.time = 0;
+                    hitAnim.setEffectiveTimeScale(3.0);
+                    hitAnim.play();
+                    venom.currentAction = hitAnim;
+                }
+            }
+        }
+
+        function playOneShot(entity, actionKey, speed = 1.0) {
+            const action = entity.actions[actionKey];
+            if (!action) return;
+
+            if (entity === spidey && entity.currentAction === entity.actions.swingEnd && entity.isLocked) return;
+
+            if (entity === spidey && entity.state === 'LANDED') {
+                snapToVisualPosition();
+            }
+
+            // Always play animation regardless of distance/hit chance
+            entity.state = 'ACTION';
+            if (actionKey === 'swingEnd') {
+                entity.isLocked = true;
+            } else {
+                entity.isLocked = false;
+            }
+
+            entity.attackRegistered = false;
+            entity.currentActionName = actionKey;
+
+            const prevAction = entity.currentAction;
+
+            action.reset();
+            action.setLoop(THREE.LoopOnce);
+            action.clampWhenFinished = true;
+            action.paused = false;
+            action.setEffectiveTimeScale(speed);
+            action.play();
+
+            if (prevAction && prevAction !== action) {
+                // Reduced crossfade for snappier transitions (was 0.05)
+                prevAction.crossFadeTo(action, 0.05, false);
+            }
+
+            entity.currentAction = action;
+        }
+
+        function snapToVisualPosition() {
+            const hips = spidey.mesh.getObjectByName('mixamorigHips');
+            if (hips) {
+                const worldPos = new THREE.Vector3();
+                hips.getWorldPosition(worldPos);
+                const gY = getGroundHeight(worldPos.x, worldPos.z);
+                const safeY = gY !== null ? gY : worldPos.y;
+                spidey.mesh.position.set(worldPos.x, safeY, worldPos.z);
+                hips.position.set(0, 0, 0);
+                spidey.mesh.updateMatrixWorld(true);
+            }
+        }
+
+        function loadAssets() {
+            const manager = new THREE.LoadingManager();
+            const loader = new GLTFLoader(manager);
+            const bar = document.getElementById('progress');
+            const status = document.getElementById('status');
+
+            manager.onProgress = (url, loaded, total) => {
+                bar.style.width = (loaded / total) * 100 + '%';
+            };
+
+            const data = {};
+            manager.onLoad = () => {
+                status.innerText = "Processing Physics...";
+                setTimeout(() => {
+                    buildScene(data);
+                    document.getElementById('loader').style.display = 'none';
+                    // Show menu immediately
+                    window.GAME_STATE = 'MENU';
+                    animate();
+                }, 200);
+            };
+
+            loader.load(ASSETS.rooftop, (g) => data.rooftop = g);
+            loader.load(ASSETS.spiderman, (g) => data.spiderman = g);
+            loader.load(ASSETS.venom, (g) => data.venom = g);
+        }
+
+        function completeVenomAction() {
+            if (venom.state !== 'ACTION') return;
+
+            const hips = venom.mesh.getObjectByName('mixamorigHips') || venom.mesh.getObjectByName('Hips');
+            if (hips) {
+                venom.mesh.updateMatrixWorld(true);
+                const worldPos = new THREE.Vector3();
+                hips.getWorldPosition(worldPos);
+
+                const gY = getGroundHeight(worldPos.x, worldPos.z);
+                const safeY = gY !== null ? gY : worldPos.y;
+                venom.mesh.position.set(worldPos.x, safeY, worldPos.z);
+
+                hips.position.set(0, 0, 0);
+                venom.mesh.updateMatrixWorld(true);
+            }
+
+            if (venom.currentAction) {
+                venom.currentAction.stop();
+            }
+
+            venom.state = 'IDLE';
+            venom.isLocked = false;
+            venom.currentActionName = null;
+            venom.velocity.set(0, 0, 0);
+
+            venom.actions.idle.reset().play();
+            venom.currentAction = venom.actions.idle;
+            venom.mixer.update(0);
+        }
+
+        function cacheBones(charObj) {
+            charObj.mesh.traverse((node) => {
+                if (node.isBone) {
+                    const name = node.name.toLowerCase();
+                    if (name.includes('righthand')) charObj.bones['RightHand'] = node;
+                    if (name.includes('lefthand')) charObj.bones['LeftHand'] = node;
+                    if (name.includes('rightfoot') || name.includes('righttoe')) charObj.bones['RightFoot'] = node;
+                    if (name.includes('leftfoot') || name.includes('lefttoe')) charObj.bones['LeftFoot'] = node;
+                }
+            });
+        }
+
+        function buildScene(data) {
+            const roof = data.rooftop.scene;
+            scene.add(roof);
+            roof.traverse(node => {
+                if (node.isMesh) {
+                    node.castShadow = true;
+                    node.receiveShadow = true;
+                    rooftopColliders.push(node);
+                    if (node.name.toLowerCase().includes('venom')) {
+                        node.frustumCulled = false;
+                    }
+                }
+            });
+
+            const roofBox = new THREE.Box3().setFromObject(roof);
+            const roofCenter = roofBox.getCenter(new THREE.Vector3());
+
+            setupCharacter(spidey, data.spiderman, 1.0);
+            cacheBones(spidey);
+            const sAnims = data.spiderman.animations;
+
+            // ... (Animation clips setup for Spidey) ...
+            spidey.actions.idle = spidey.mixer.clipAction(findClip(sAnims, ['standing idle']));
+            spidey.actions.run = spidey.mixer.clipAction(findClip(sAnims, ['run', 'sprint'], ['swing']));
+            spidey.actions.kick1 = spidey.mixer.clipAction(findClip(sAnims, ['leg kick']));
+            spidey.actions.kick2 = spidey.mixer.clipAction(findClip(sAnims, ['leg kick 2']));
+            spidey.actions.punch1 = spidey.mixer.clipAction(findClip(sAnims, ['punch 1']));
+            spidey.actions.punch2 = spidey.mixer.clipAction(findClip(sAnims, ['double punch', 'double punches', 'punch 2', 'punch2'], ['swing', 'end']));
+            spidey.actions.swingEnd = spidey.mixer.clipAction(findClip(sAnims, ['end swinging']));
+
+            spidey.mixer.addEventListener('finished', (e) => {
+                if (spidey.combo.active && (e.action === spidey.actions.punch1 || e.action === spidey.actions.punch2 || e.action === spidey.actions.kick1 || e.action === spidey.actions.kick2)) {
+                    continueCombo();
+                    return;
+                }
+                if (e.action === spidey.actions.swingEnd) {
+                    spidey.state = 'LANDED';
+                    e.action.paused = true;
+                    spidey.velocity.set(0, 0, 0);
+                    const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                    if (hips) {
+                        const hipsW = new THREE.Vector3();
+                        hips.getWorldPosition(hipsW);
+                        const gY = getGroundHeight(hipsW.x, hipsW.z);
+                        if (gY !== null) {
+                            const diff = hipsW.y - (gY + 0.95);
+                            spidey.mesh.position.y -= diff;
+                            spidey.mesh.updateMatrixWorld(true);
+                        }
+                    }
+                    spidey.isLocked = false;
+                    return;
+                }
+                if (spidey.state === 'ACTION') {
+                    spidey.state = 'IDLE';
+                }
+            });
+
+            spidey.state = 'IDLE';
+            spidey.currentAction = spidey.actions.idle;
+            spidey.actions.idle.play();
+
+            // --- FIX: CALCULATE AND STORE SPAWN POINTS ---
+            const sX = 33.0;
+            const sZ = roofCenter.z - 24.0;
+            const sRayY = getGroundHeight(sX, sZ);
+
+            // Set initial and store in global for resets
+            spidey.mesh.position.set(sX, sRayY !== null ? sRayY : -10, sZ);
+            spidey.mesh.rotation.y = Math.PI;
+            SPAWN_POINTS.spidey.copy(spidey.mesh.position);
+            // ----------------------------------------------
+
+            // FIX: Venom Scale 42.0 (Boss Sized)
+            setupCharacter(venom, data.venom, 42.0);
+            cacheBones(venom);
+            const vAnims = data.venom.animations;
+            // ... (Animation clips setup for Venom) ...
+            venom.actions.walk = venom.mixer.clipAction(findClip(vAnims, ['use this run']));
+            venom.actions.idle = venom.mixer.clipAction(findClip(vAnims, ['idle'], ['roaring']));
+            venom.actions.roar = venom.mixer.clipAction(findClip(vAnims, ['roaring idle']));
+            venom.actions.punch1 = venom.mixer.clipAction(findClip(vAnims, ['punch'], ['punch 2']));
+            venom.actions.punch2 = venom.mixer.clipAction(findClip(vAnims, ['punch 2']));
+            venom.actions.jumpAttack = venom.mixer.clipAction(findClip(vAnims, ['jump attack']));
+
+            venom.mixer.addEventListener('finished', (e) => {
+                if (venom.state === 'ACTION') {
+                    completeVenomAction();
+                }
+            });
+
+            venom.state = 'IDLE';
+            venom.currentAction = venom.actions.idle;
+            venom.actions.idle.play();
+
+            // --- FIX: CALCULATE AND STORE VENOM SPAWN ---
+            const vX = 33.0;
+            const vZ = roofCenter.z - 44.0;
+            const vRayY = getGroundHeight(vX, vZ);
+
+            // Set initial and store in global for resets
+            venom.mesh.position.set(vX, vRayY !== null ? vRayY : -10, vZ);
+            venom.mesh.lookAt(spidey.mesh.position.x, venom.mesh.position.y, spidey.mesh.position.z);
+            SPAWN_POINTS.venom.copy(venom.mesh.position);
+            // ----------------------------------------------
+        }
+
+        function setupCharacter(charObj, gltf, scale) {
+            charObj.mesh = gltf.scene;
+            charObj.mesh.scale.set(scale, scale, scale);
+            charObj.mesh.traverse(c => {
+                if (c.isMesh) {
+                    c.castShadow = true;
+                    c.frustumCulled = false;
+                }
+            });
+            scene.add(charObj.mesh);
+            charObj.mixer = new THREE.AnimationMixer(charObj.mesh);
+            mixers.push(charObj.mixer);
+        }
+
+        function findClip(list, keys, excludes = []) {
+            return list.find(c => {
+                const name = c.name.toLowerCase();
+                const matchesKey = keys.some(k => name.includes(k));
+                const matchesExclude = excludes.some(e => name.includes(e));
+                return matchesKey && !matchesExclude;
+            }) || list[0];
+        }
+
+        function getGroundHeight(x, z) {
+            const raycaster = new THREE.Raycaster();
+            raycaster.set(new THREE.Vector3(x, 500, z), new THREE.Vector3(0, -1, 0));
+            const hits = raycaster.intersectObjects(rooftopColliders, true);
+            return hits.length > 0 ? hits[0].point.y : null;
+        }
+
+        function updateVenomAI(dt) {
+            // PAUSE AI if not playing
+            if (window.GAME_STATE !== 'PLAYING') return;
+
+            if (!venom.mesh || !spidey.mesh || !venom.aiEnabled) return;
+            if (venom.aiCooldown > 0) venom.aiCooldown -= dt;
+            if (venom.jumpCooldown > 0) venom.jumpCooldown -= dt;
+            if (venom.repositionTimer > 0) venom.repositionTimer -= dt;
+
+            const vPos = venom.mesh.position;
+            const sPos = spidey.mesh.position;
+            const dist = vPos.distanceTo(sPos);
+            const ATTACK_RANGE = 2.5;
+            const WALK_SPEED = 8.0;
+
+            if (venom.state === 'ACTION') return;
+
+            // REPOSITION TRIGGER
+            // If we were close, and now we are just outside range, trigger smooth reposition
+            if (dist > 2.5 && venom.prevDist <= 2.5) {
+                venom.repositionTimer = 0.4; // 400ms smooth walk
+            }
+            venom.prevDist = dist;
+
+            if (!venom.isChasing) {
+                if (dist < PHYSICS.chaseStartDistance) venom.isChasing = true;
+            } else {
+                if (dist > PHYSICS.chaseStopDistance) venom.isChasing = false;
+            }
+
+            if (!venom.isChasing) {
+                if (venom.state !== 'IDLE') {
+                    fadeToAction(venom, 'idle', 0.2);
+                    venom.state = 'IDLE';
+                }
+                const lookPos = new THREE.Vector3(sPos.x, vPos.y, sPos.z);
+                const dummy = new THREE.Object3D();
+                dummy.position.copy(vPos);
+                dummy.lookAt(lookPos);
+                venom.mesh.quaternion.slerp(dummy.quaternion, 2.0 * dt);
+                return;
+            }
+
+            let targetDir = new THREE.Vector3().subVectors(sPos, vPos).normalize();
+            targetDir.y = 0;
+            const rayOrigin = vPos.clone();
+            rayOrigin.y += 1.5;
+            const currentFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(venom.mesh.quaternion).normalize();
+            currentFwd.y = 0;
+            const raycaster = new THREE.Raycaster(rayOrigin, currentFwd, 0, 5.0);
+            const hits = raycaster.intersectObjects(rooftopColliders);
+
+            if (hits.length > 0) {
+                const leftDir = currentFwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 3);
+                raycaster.set(rayOrigin, leftDir);
+                const leftHits = raycaster.intersectObjects(rooftopColliders);
+                const rightDir = currentFwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 3);
+                raycaster.set(rayOrigin, rightDir);
+                const rightHits = raycaster.intersectObjects(rooftopColliders);
+
+                if (leftHits.length === 0) targetDir = leftDir;
+                else if (rightHits.length === 0) targetDir = rightDir;
+                else targetDir = currentFwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+            }
+
+            const lookTarget = vPos.clone().add(targetDir);
+            const dummy = new THREE.Object3D();
+            dummy.position.copy(vPos);
+            dummy.lookAt(lookTarget);
+            venom.mesh.quaternion.slerp(dummy.quaternion, 8.0 * dt);
+
+            // MAIN BEHAVIOR
+            // If repositioning, FORCE WALK, no attacks
+            if (venom.repositionTimer > 0) {
+                if (venom.state !== 'WALK') {
+                    fadeToAction(venom, 'walk', 0.1); // Fast transition
+                    venom.state = 'WALK';
+                }
+                const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(venom.mesh.quaternion);
+                const velocity = fwd.multiplyScalar(WALK_SPEED * dt);
+                const nextPos = vPos.clone().add(velocity);
+                const nextGround = getGroundHeight(nextPos.x, nextPos.z);
+                if (nextGround !== null && Math.abs(nextGround - vPos.y) < 2.0) {
+                    venom.mesh.position.add(velocity);
+                }
+                return; // Skip standard logic
+            }
+
+            if (dist > ATTACK_RANGE) {
+                // JUMP ATTACK LOGIC (Mid-range 7-18, cooldown check)
+                // Using 0.025 chance (~2.5% per frame)
+                if (venom.isChasing && dist > 7.0 && dist < 18.0 && venom.jumpCooldown <= 0 && venom.aiCooldown <= 0 && venom.state !== 'ACTION') {
+                    if (Math.random() < 0.025) {
+                        playOneShot(venom, 'jumpAttack');
+                        venom.jumpCooldown = 8.0; // 8s cooldown
+                        venom.aiCooldown = 1.5; // Recovery
+                        return;
+                    }
+                }
+
+                if (venom.state !== 'WALK') {
+                    fadeToAction(venom, 'walk', 0.2);
+                    venom.state = 'WALK';
+                }
+                const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(venom.mesh.quaternion);
+                const velocity = fwd.multiplyScalar(WALK_SPEED * dt);
+                const nextPos = vPos.clone().add(velocity);
+                const nextGround = getGroundHeight(nextPos.x, nextPos.z);
+                if (nextGround !== null && Math.abs(nextGround - vPos.y) < 2.0) {
+                    venom.mesh.position.add(velocity);
+                }
+            } else {
+                if (venom.state === 'WALK') {
+                    fadeToAction(venom, 'idle', 0.2);
+                    venom.state = 'IDLE';
+                }
+                const closeLook = new THREE.Vector3(sPos.x, vPos.y, sPos.z);
+                dummy.lookAt(closeLook);
+                venom.mesh.quaternion.slerp(dummy.quaternion, 10.0 * dt);
+
+                if (venom.aiCooldown <= 0) {
+                    const r = Math.random();
+                    if (r < 0.6) {
+                        playOneShot(venom, 'punch1');
+                        // Light jab cooldown + scaling
+                        venom.aiCooldown = (1.5 + Math.random()) * window.DIFFICULTY.cooldownMult;
+                    } else {
+                        playOneShot(venom, 'punch2');
+                        // Heavy punch cooldown + scaling
+                        venom.aiCooldown = 4.0 * window.DIFFICULTY.cooldownMult;
+                    }
+                }
+            }
+        }
+
+        function updateSpidey(dt) {
+            // ALWAYS update Spidey animation/physics even in menu to prevent weird posing
+            // But block inputs via state check inside key handlers
+            if (!spidey.mesh) return;
+
+            // --- FIX: PREVENT PHYSICS JITTER ON GAMEPLAY START ---
+            if (gameplayStartDelay > 0) {
+                gameplayStartDelay -= dt;
+                // Force idle pos again to be safe
+                spidey.mesh.position.copy(SPAWN_POINTS.spidey);
+                spidey.velocity.set(0, 0, 0);
+                return;
+            }
+
+            // --- NEW: WEB VISUAL LOGIC ---
+            // Default to hidden
+            let showWeb = false;
+
+            if (spidey.state === 'ACTION' && spidey.currentAction === spidey.actions.swingEnd) {
+                const clip = spidey.currentAction.getClip();
+                const time = spidey.currentAction.time;
+                const duration = clip.duration;
+                const progress = time / duration;
+
+                // Show web only during first 50% of swing
+                if (progress < 0.50) {
+                    const hand = spidey.bones['RightHand'];
+                    if (hand) {
+                        const start = new THREE.Vector3();
+                        hand.getWorldPosition(start);
+                        // Start slightly offset to match palm center roughly
+                        start.y -= 0.1;
+
+                        // End point straight up
+                        const end = start.clone().add(new THREE.Vector3(0, 50, 0));
+
+                        webLine.geometry.setFromPoints([start, end]);
+                        webLine.geometry.attributes.position.needsUpdate = true;
+                        showWeb = true;
+                    }
+                }
+            }
+            webLine.visible = showWeb;
+            // -----------------------------
+
+            let rot = 0;
+            let speed = 0;
+
+            if (window.GAME_STATE === 'PLAYING') {
+                if (spidey.state !== 'ACTION') {
+                    if (keys.a) rot = PHYSICS.rotateSpeed;
+                    if (keys.d) rot = -PHYSICS.rotateSpeed;
+                    if (keys.w) speed = PHYSICS.walkSpeed;
+                    if (keys.s) speed = -PHYSICS.walkSpeed * 0.6;
+                }
+            }
+
+            let isMoving = (speed !== 0 || rot !== 0);
+
+            if (spidey.state === 'LANDED') {
+                if (isMoving) {
+                    const groundY = getGroundHeight(spidey.mesh.position.x, spidey.mesh.position.z);
+                    snapToVisualPosition();
+                    if (spidey.actions.swingEnd) spidey.actions.swingEnd.stop();
+                    const runAction = spidey.actions.run;
+                    if (runAction) {
+                        runAction.reset();
+                        runAction.setEffectiveWeight(1);
+                        runAction.play();
+                        spidey.currentAction = runAction;
+                    }
+                    spidey.mixer.update(0);
+                    spidey.mesh.updateMatrixWorld(true);
+                    const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                    if (hips && groundY !== null) {
+                        const hipsWorld = new THREE.Vector3();
+                        hips.getWorldPosition(hipsWorld);
+                        const targetHipsY = groundY + 0.95;
+                        const offset = hipsWorld.y - targetHipsY;
+                        spidey.mesh.position.y -= offset;
+                        spidey.mesh.updateMatrixWorld(true);
+                    }
+                    spidey.state = 'RUN';
+                } else {
+                    return;
+                }
+            }
+
+            if (spidey.state === 'ACTION' && spidey.currentAction === spidey.actions.swingEnd) {
+                const clip = spidey.currentAction.getClip();
+                const time = spidey.currentAction.time;
+                const duration = clip.duration;
+                const progress = time / duration;
+
+                if (progress > 0.5) {
+                    const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                    if (hips) {
+                        const hipsW = new THREE.Vector3();
+                        hips.getWorldPosition(hipsW);
+                        const gY = getGroundHeight(hipsW.x, hipsW.z);
+                        if (gY !== null) {
+                            const targetHipY = gY + 0.95;
+                            const currentY = hipsW.y;
+                            if (currentY > targetHipY) {
+                                const timeRemaining = Math.max(0.01, duration - time);
+                                const dist = currentY - targetHipY;
+                                const requiredSpeed = (dist / timeRemaining) * 2.0;
+                                spidey.mesh.position.y -= requiredSpeed * dt;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (spidey.state !== 'LANDED' && spidey.currentAction !== spidey.actions.swingEnd) {
+                if (rot !== 0) spidey.mesh.rotation.y += rot * dt;
+
+                if (isMoving) {
+                    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), spidey.mesh.rotation.y);
+                    const velocity = fwd.multiplyScalar(speed * dt);
+                    const nextPos = spidey.mesh.position.clone().add(velocity);
+                    const nextGround = getGroundHeight(nextPos.x, nextPos.z);
+
+                    if (nextGround !== null && Math.abs(nextGround - spidey.mesh.position.y) < PHYSICS.snapDistance) {
+                        spidey.mesh.position.x = nextPos.x;
+                        spidey.mesh.position.z = nextPos.z;
+                    }
+
+                    if (spidey.state !== 'ACTION' && spidey.state !== 'RUN') {
+                        fadeToAction(spidey, 'run', 0.05);
+                        spidey.state = 'RUN';
+                    }
+                    if (spidey.state === 'RUN' && spidey.currentAction === spidey.actions.run) {
+                        if (speed < 0) spidey.currentAction.setEffectiveTimeScale(-1);
+                        else spidey.currentAction.setEffectiveTimeScale(1);
+                    }
+                } else {
+                    if (spidey.state !== 'ACTION' && spidey.state !== 'IDLE') {
+                        fadeToAction(spidey, 'idle', 0.05);
+                        spidey.state = 'IDLE';
+                    }
+                }
+
+                const groundY = getGroundHeight(spidey.mesh.position.x, spidey.mesh.position.z);
+                if (groundY !== null) {
+                    spidey.mesh.position.y = groundY;
+                    spidey.velocity.y = 0;
+                } else {
+                    spidey.velocity.y -= PHYSICS.gravity * dt;
+                    spidey.mesh.position.y += spidey.velocity.y * dt;
+                    if (spidey.mesh.position.y < -30) spidey.mesh.position.set(33.0, -10.0, -24.0);
+                }
+            }
+        }
+
+        function fadeToAction(entity, name, duration = 0.2) {
+            const nextAction = entity.actions[name];
+            const prevAction = entity.currentAction;
+            if (prevAction !== nextAction) {
+                if (prevAction) prevAction.fadeOut(duration);
+                if (nextAction) {
+                    nextAction.reset().fadeIn(duration).play();
+                    entity.currentAction = nextAction;
+                }
+            }
+        }
+
+        function updateIntro(dt) {
+            if (introTimer <= 0) return;
+            introTimer -= dt;
+
+            // Camera movement during intro
+            const progress = 1.0 - (introTimer / INTRO_DURATION);
+
+            // Start near Venom
+            const venomPos = venom.mesh.position.clone();
+            venomPos.y += 3.0; // Chest height
+            const startCamPos = venomPos.clone().add(new THREE.Vector3(0, 0, 5)); // Close up front
+
+            // End at standard gameplay pos (calculated roughly)
+            const spideyPos = spidey.mesh.position.clone();
+            spideyPos.y += 1.0;
+            const endCamOffset = new THREE.Vector3(0, 2.5, -6.0).applyQuaternion(spidey.mesh.quaternion);
+            const endCamPos = spideyPos.clone().add(endCamOffset);
+
+            // Interpolate
+            // Use smooth step for nicer acceleration
+            const t = progress * progress * (3.0 - 2.0 * progress);
+            camera.position.lerpVectors(startCamPos, endCamPos, t);
+
+            // Look target interpolation
+            const startLook = venomPos;
+            const endLook = spideyPos.clone().add(new THREE.Vector3(0, 0.5, 0));
+            currentLookAt.lerpVectors(startLook, endLook, t);
+            camera.lookAt(currentLookAt);
+
+            // Fade out overlay at end
+            if (progress > 0.8) {
+                // No longer fading out layer here, black screen handles initial fade
+                document.getElementById('cinematic-text').style.opacity = 0;
+            }
+
+            if (introTimer <= 0) {
+                startGameplayAfterIntro();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            let dt = clock.getDelta();
+            const realDt = dt;
+
+            // Environment Motion (Sun rotation)
+            if (sunLight) {
+                const time = Date.now() * 0.0001;
+                sunLight.position.x = Math.cos(time) * 30;
+                sunLight.position.z = Math.sin(time) * 30;
+                sunLight.lookAt(0, 0, 0);
+            }
+
+            // CRITICAL: Mixers update before everything else, including INTRO check
+            // This ensures Venom is not T-Posed during intro
+            mixers.forEach(m => m.update(dt));
+
+            if (window.GAME_STATE === 'INTRO') {
+                updateIntro(realDt);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (hitStopTimer > 0) {
+                hitStopTimer -= dt;
+                dt = 0;
+            }
+
+            // --- VISUAL COMBO TIMER ---
+            if (visualComboCount > 0) {
+                visualComboTimer -= realDt;
+                if (visualComboTimer <= 0) {
+                    updateVisualCombo(true); // Reset on timeout
+                }
+            }
+
+            // Generic failsafe for Venom actions
+            if (venom.state === 'ACTION' && venom.currentAction) {
+                const clip = venom.currentAction.getClip();
+                // If animation effectively finished or close to it
+                if (venom.currentAction.time >= clip.duration - 0.1) {
+                    completeVenomAction();
+                }
+            }
+
+            // GAME LOOP LOGIC
+            updateSpidey(dt);
+            updateVenomAI(dt);
+
+            if (window.GAME_STATE === 'PLAYING') {
+                resolveCharacterCollision();
+                updateCombatLogic(dt);
+
+                // UPDATE DIALOGUE SYSTEM
+                if (venom.mesh && spidey.mesh) {
+                    const dist = spidey.mesh.position.distanceTo(venom.mesh.position);
+                    DialogueSys.update(realDt, dist, spidey.state, venom.state);
+                }
+            }
+
+            if (venom.mesh) {
+                const groundY = getGroundHeight(venom.mesh.position.x, venom.mesh.position.z);
+                if (groundY !== null) venom.mesh.position.y = groundY;
+            }
+
+            if (spidey.mesh) {
+                const hips = spidey.mesh.getObjectByName('mixamorigHips');
+                let targetPos = new THREE.Vector3();
+                if (hips) {
+                    hips.getWorldPosition(targetPos);
+                } else {
+                    targetPos.copy(spidey.mesh.position);
+                    targetPos.y += 1.0;
+                }
+                const desiredLookAt = targetPos.clone().add(new THREE.Vector3(0, 0.5, 0));
+                currentLookAt.lerp(desiredLookAt, 0.1);
+                const offset = new THREE.Vector3(0, 2.5, -6.0).applyQuaternion(spidey.mesh.quaternion);
+                const desiredPos = targetPos.clone().add(offset);
+                camera.position.lerp(desiredPos, PHYSICS.cameraLerp);
+                camera.lookAt(currentLookAt);
+            }
+
+            if (shakeIntensity > 0) {
+                const rx = (Math.random() - 0.5) * shakeIntensity;
+                const ry = (Math.random() - 0.5) * shakeIntensity;
+                const rz = (Math.random() - 0.5) * shakeIntensity;
+                camera.position.add(new THREE.Vector3(rx, ry, rz));
+                shakeIntensity -= realDt * 2.0;
+                if (shakeIntensity < 0) shakeIntensity = 0;
+            }
+
+            // Update snow particle positions
+            updateSnow();
+
+            renderer.render(scene, camera);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // === WORLD-SPACE 3D SNOW SYSTEM ===
+        let snowParticles;
+
+        function createSnowParticles() {
+            const snowCount = 5000; // Clearly visible, constant snowfall
+
+            // Create circular snowflake texture using canvas
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.3, 'rgba(230, 245, 255, 0.8)');
+            gradient.addColorStop(0.7, 'rgba(200, 230, 255, 0.3)');
+            gradient.addColorStop(1, 'rgba(180, 220, 255, 0)');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(16, 16, 16, 0, Math.PI * 2);
+            ctx.fill();
+            const snowTexture = new THREE.CanvasTexture(canvas);
+
+            const snowGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(snowCount * 3);
+            const sizes = new Float32Array(snowCount);
+            const velocities = [];
+
+            // Spawn snow in a volume around the fight area
+            for (let i = 0; i < snowCount; i++) {
+                // Random position in world space around fight area
+                positions[i * 3] = (Math.random() - 0.5) * 120;     // X: -60 to 60
+                positions[i * 3 + 1] = Math.random() * 80 - 10;     // Y: -10 to 70 (above ground)
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 120; // Z: -60 to 60
+
+                // Depth-based size (closer = larger for parallax effect)
+                const depth = (positions[i * 3 + 2] + 60) / 120; // 0 = far, 1 = near
+                sizes[i] = 0.1 + depth * 0.18; // Size varies with depth
+
+                // Depth-based velocity (closer snowflakes fall faster = parallax)
+                velocities.push({
+                    y: 0.025 + depth * 0.035 + Math.random() * 0.015,  // Faster fall speed
+                    x: (Math.random() - 0.5) * 0.01,                    // Drift X
+                    z: (Math.random() - 0.5) * 0.01,                    // Drift Z
+                    drift: Math.random() * Math.PI * 2                  // Phase for sinusoidal drift
+                });
+            }
+
+            snowGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            snowGeometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+            const snowMaterial = new THREE.PointsMaterial({
+                map: snowTexture,
+                color: 0xdceeff,
+                size: 0.18,
+                sizeAttenuation: true, // Size decreases with distance (3D depth)
+                transparent: true,
+                opacity: 0.85,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            snowParticles = new THREE.Points(snowGeometry, snowMaterial);
+            snowParticles.userData.velocities = velocities;
+            snowParticles.renderOrder = -1; // Render behind characters
+            scene.add(snowParticles);
+        }
+
+        function updateSnow() {
+            if (!snowParticles) return;
+            const positions = snowParticles.geometry.attributes.position.array;
+            const velocities = snowParticles.userData.velocities;
+            const time = performance.now() * 0.001;
+
+            for (let i = 0; i < velocities.length; i++) {
+                const vel = velocities[i];
+
+                // Gentle sinusoidal drift for natural movement
+                const driftX = Math.sin(time + vel.drift) * 0.005;
+                const driftZ = Math.cos(time * 0.7 + vel.drift) * 0.003;
+
+                positions[i * 3] += vel.x + driftX;
+                positions[i * 3 + 1] -= vel.y;
+                positions[i * 3 + 2] += vel.z + driftZ;
+
+                // Recycle snowflake when it falls below ground level
+                if (positions[i * 3 + 1] < -10) {
+                    positions[i * 3 + 1] = 70 + Math.random() * 15;
+                    positions[i * 3] = (Math.random() - 0.5) * 120;
+                    positions[i * 3 + 2] = (Math.random() - 0.5) * 120;
+                }
+
+                // Keep snow within bounds (recycle if drifts too far)
+                if (Math.abs(positions[i * 3]) > 65 || Math.abs(positions[i * 3 + 2]) > 65) {
+                    positions[i * 3] = (Math.random() - 0.5) * 100;
+                    positions[i * 3 + 2] = (Math.random() - 0.5) * 100;
+                }
+            }
+
+            snowParticles.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function createSnowCSS() {
+            const snowLayer = document.getElementById('snow-layer');
+            if (!snowLayer) return;
+
+            // Create 80 CSS snowflakes for foreground effect
+            for (let i = 0; i < 80; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.style.left = Math.random() * 100 + '%';
+                flake.style.animationDuration = (5 + Math.random() * 8) + 's';
+                flake.style.animationDelay = Math.random() * 10 + 's';
+                flake.style.width = (2 + Math.random() * 4) + 'px';
+                flake.style.height = flake.style.width;
+                snowLayer.appendChild(flake);
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
